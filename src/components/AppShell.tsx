@@ -17,7 +17,6 @@ import {
   Lock,
   LogOut,
   Menu,
-  Search,
   Settings,
   Users,
   Video,
@@ -331,12 +330,6 @@ export function AppShell({
                 </p>
               )}
             </div>
-          </div>
-
-          {/* Global Search (Desktop) */}
-          <div className="hidden max-w-xs flex-1 items-center rounded-xl border border-slate-200 bg-[#F5F6FA] px-3 py-1.5 text-xs text-slate-500 lg:flex">
-            <Search className="mr-2 h-3.5 w-3.5 text-slate-400" />
-            <span className="truncate">Search episodes, shows, or editors...</span>
           </div>
 
           {/* Right Action Controls */}

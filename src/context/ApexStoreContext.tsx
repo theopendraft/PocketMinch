@@ -22,7 +22,7 @@ import {
 } from "@/lib/seedData";
 import { calculateEditorBandwidths } from "@/lib/bandwidth";
 
-const STORAGE_KEY = "apex_task_hub_state_v4";
+const STORAGE_KEY = "apex_task_hub_state_v5";
 
 interface ApexStoreContextValue {
   hydrated: boolean;
@@ -95,7 +95,7 @@ interface ApexStoreContextValue {
   editorUpdateMyTask: (
     episodeId: string,
     stage: "qc" | "edit1" | "rev1" | "rev2",
-    status: "IN_PROGRESS" | "PAUSED" | "DONE" | "FLAG",
+    status: "ASSIGNED" | "IN_PROGRESS" | "PAUSED" | "DONE" | "FLAG",
     link?: string,
     flagReason?: string
   ) => { ok: boolean; error?: string };
@@ -650,7 +650,12 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     const todayDateStr = new Date().toISOString().slice(0, 10);
 
     if (stage === "qc") {
-      patch.initialQcStatus = status === "DONE" ? "Qc done" : "IN_PROGRESS";
+      patch.initialQcStatus =
+        status === "DONE"
+          ? "Qc done"
+          : status === "IN_PROGRESS"
+          ? "IN_PROGRESS"
+          : "Pending";
       if (status === "DONE") patch.completedDate = todayDateStr;
     } else if (stage === "edit1") {
       patch.edit1Status = status;

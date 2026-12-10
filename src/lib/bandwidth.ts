@@ -20,9 +20,12 @@ export function calculateEditorBandwidths(
   users: UserProfile[],
   episodes: EpisodeTask[]
 ): EditorBandwidth[] {
-  const editors = users.filter((u) => u.role === "editor" && u.active);
+  // Include both Editors and Brand Managers in team workload & QC tracking
+  const teamMembers = users.filter(
+    (u) => (u.role === "editor" || u.role === "bm") && u.active
+  );
 
-  return editors.map((editor) => {
+  return teamMembers.map((editor) => {
     let activeEdit1Count = 0;
     let completedEdit1Count = 0;
     let activeRevCount = 0;
@@ -69,13 +72,21 @@ export function calculateEditorBandwidths(
         }
       }
 
-      // QC-only task (0.5) — only count separately if qcEditorId is assigned and NOT the same person's 1st edit
-      if (ep.qcEditorId === editor.id && ep.edit1EditorId !== editor.id) {
+      // QC-only task (0.5) — count qcEditorId OR BM Final QC reviews (qc1By)
+      const isAssignedQc =
+        ep.qcEditorId === editor.id && ep.edit1EditorId !== editor.id;
+      const isFinalQcByMember =
+        editor.role === "bm" &&
+        ep.qc1By.trim().toLowerCase() === editor.name.trim().toLowerCase();
+
+      if (isAssignedQc) {
         if (ep.initialQcStatus === "Qc done") {
           completedQcCount += 1;
         } else {
           activeQcCount += 1;
         }
+      } else if (isFinalQcByMember) {
+        completedQcCount += 1;
       }
     }
 

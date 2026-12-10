@@ -8,16 +8,18 @@ import {
   WEIGHT_EDIT1,
   WEIGHT_REVISION,
 } from "@/lib/bandwidth";
-import { EditorBandwidth, EpisodeTask } from "@/types/apex";
+import { EditorBandwidth, EpisodeTask, StageStatus } from "@/types/apex";
 import {
   AlertTriangle,
   ClipboardPaste,
   ExternalLink,
   Gauge,
   Layers,
+  Pencil,
   Plus,
   Search,
   Sparkles,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -74,6 +76,14 @@ export default function ProductionSheetPage() {
   } | null>(null);
   const [reviewRemark, setReviewRemark] = useState("");
   const [reviewAssignEditorId, setReviewAssignEditorId] = useState("");
+  const [assetModal, setAssetModal] = useState<EpisodeTask | null>(null);
+  const [assetRawDraft, setAssetRawDraft] = useState("");
+  const [assetScriptDraft, setAssetScriptDraft] = useState("");
+  const [linkEditModal, setLinkEditModal] = useState<{
+    ep: EpisodeTask;
+    stage: "edit1" | "rev1";
+  } | null>(null);
+  const [linkEditDraft, setLinkEditDraft] = useState("");
 
   useEffect(() => {
     if (!activeShowId && authorizedShows.length > 0) {
@@ -83,6 +93,12 @@ export default function ProductionSheetPage() {
 
   const editors = useMemo(
     () => users.filter((u) => u.role === "editor" && u.active),
+    [users]
+  );
+
+  // QC pool includes both Editors and Brand Managers
+  const qcTeam = useMemo(
+    () => users.filter((u) => (u.role === "editor" || u.role === "bm") && u.active),
     [users]
   );
 
@@ -458,12 +474,44 @@ export default function ProductionSheetPage() {
                     <td className="border-r border-slate-200 bg-[#F8F9FA] px-2 py-1.5 text-center font-mono text-[10px] text-slate-400">
                       {ep.sheetRowNumber}
                     </td>
-                    <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-900 shadow-[1px_0_0_#e2e8f0]">
-                      {ep.epNo}
+                    {/* A: Editable EP NO */}
+                    <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-2 py-1 font-bold text-slate-900 shadow-[1px_0_0_#e2e8f0]">
+                      <input
+                        defaultValue={ep.epNo}
+                        onBlur={(e) => {
+                          const val = e.target.value.trim();
+                          if (val && val !== ep.epNo) {
+                            updateEpisodeCell(
+                              ep.id,
+                              { epNo: val },
+                              `Updated EP NO to ${val}`,
+                              "edit1"
+                            );
+                          }
+                        }}
+                        className="w-14 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs font-bold text-slate-900 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+                      />
                     </td>
-                    <td className="border-r border-slate-200 px-3 py-1.5 font-mono text-slate-600">
-                      {ep.taskId}
+
+                    {/* B: Editable Task Id */}
+                    <td className="border-r border-slate-200 px-2 py-1 font-mono text-slate-600">
+                      <input
+                        defaultValue={ep.taskId}
+                        onBlur={(e) => {
+                          const val = e.target.value.trim();
+                          if (val && val !== ep.taskId) {
+                            updateEpisodeCell(
+                              ep.id,
+                              { taskId: val },
+                              `Updated Task Id to ${val}`,
+                              "edit1"
+                            );
+                          }
+                        }}
+                        className="w-20 rounded border border-transparent bg-transparent px-1 py-0.5 font-mono text-xs text-slate-700 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+                      />
                     </td>
+
                     <td className="border-r border-slate-200 px-3 py-1.5">
                       <span
                         className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -479,42 +527,64 @@ export default function ProductionSheetPage() {
                         {ep.remarks}
                       </span>
                     </td>
-                    <td className="border-r border-slate-200 px-3 py-1.5">
+
+                    {/* D-E: Assets (Raw & Script — Editable by BM/Admin) */}
+                    <td className="border-r border-slate-200 px-2.5 py-1.5">
                       <div className="flex items-center gap-2 text-[11px]">
-                        <a
-                          href={ep.rawVideoUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center gap-0.5 font-medium text-[#5B5FC7] hover:underline"
+                        {ep.rawVideoUrl ? (
+                          <a
+                            href={ep.rawVideoUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center gap-0.5 font-medium text-[#5B5FC7] hover:underline"
+                          >
+                            Raw <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        ) : (
+                          <span className="text-slate-300">No Raw</span>
+                        )}
+                        {ep.scriptUrl ? (
+                          <a
+                            href={ep.scriptUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center gap-0.5 font-medium text-slate-500 hover:text-slate-900 hover:underline"
+                          >
+                            Script <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        ) : (
+                          <span className="text-slate-300">No Script</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAssetModal(ep);
+                            setAssetRawDraft(ep.rawVideoUrl || "");
+                            setAssetScriptDraft(ep.scriptUrl || "");
+                          }}
+                          className="ml-auto rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-[#5B5FC7]"
+                          title="Add or edit Raw & Script asset links"
                         >
-                          Raw <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
-                        <a
-                          href={ep.scriptUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center gap-0.5 font-medium text-slate-500 hover:text-slate-900 hover:underline"
-                        >
-                          Script <ExternalLink className="h-2.5 w-2.5" />
-                        </a>
+                          <Pencil className="h-3 w-3" />
+                        </button>
                       </div>
                     </td>
 
-                    {/* F: QC Assign */}
+                    {/* F: QC Assign (Editors + BMs) */}
                     <td className="border-r border-slate-200 px-2 py-1">
                       <select
                         value={ep.qcEditorId || ""}
                         onChange={(e) =>
                           assignEditor(ep.id, "qc", e.target.value || null, false)
                         }
-                        className="w-full min-w-[115px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-800 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+                        className="w-full min-w-[125px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-800 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
                       >
                         <option value="">
-                          {ep.initialQcBy ? ep.initialQcBy : "— QC —"}
+                          {ep.initialQcBy ? ep.initialQcBy : "— Assign QC —"}
                         </option>
-                        {editors.map((ed) => (
-                          <option key={ed.id} value={ed.id}>
-                            {ed.name} ({ed.editorId})
+                        {qcTeam.map((member) => (
+                          <option key={member.id} value={member.id}>
+                            {member.name} ({member.editorId})
                           </option>
                         ))}
                       </select>
@@ -538,10 +608,38 @@ export default function ProductionSheetPage() {
                       </select>
                     </td>
 
-                    {/* I: Edit Status */}
-                    <td className="border-r border-slate-200 px-3 py-1.5">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    {/* I: Edit Status (Full BM Flag / Unflag / Status Override) */}
+                    <td className="border-r border-slate-200 px-2 py-1">
+                      <select
+                        value={ep.edit1Status}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value as StageStatus;
+                          const isFlag = nextStatus === "FLAG";
+                          updateEpisodeCell(
+                            ep.id,
+                            {
+                              edit1Status: nextStatus,
+                              edit1LinkColor: isFlag
+                                ? "RED"
+                                : ep.edit1Status === "FLAG"
+                                ? "NONE"
+                                : ep.edit1LinkColor,
+                              edit1FlagReason: isFlag
+                                ? ep.edit1FlagReason || "Flagged by BM"
+                                : "",
+                              remarks: isFlag
+                                ? "FLAGGED"
+                                : nextStatus === "UNASSIGNED"
+                                ? "UNASSIGNED"
+                                : ep.uploadStatus === "YES"
+                                ? "COMPLETED"
+                                : "IN_PROGRESS",
+                            },
+                            `BM changed Edit Status -> ${nextStatus}`,
+                            "edit1"
+                          );
+                        }}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold focus:outline-none ${
                           ep.edit1Status === "DONE"
                             ? "bg-emerald-600 text-white"
                             : ep.edit1Status === "FLAG"
@@ -550,16 +648,33 @@ export default function ProductionSheetPage() {
                             ? "bg-sky-100 text-sky-700"
                             : ep.edit1Status === "PAUSED"
                             ? "bg-amber-100 text-amber-800"
-                            : "bg-slate-100 text-slate-500"
+                            : "bg-slate-100 text-slate-600"
                         }`}
                       >
-                        {ep.edit1Status}
-                      </span>
+                        <option value="UNASSIGNED" className="bg-white text-slate-800">
+                          UNASSIGNED
+                        </option>
+                        <option value="ASSIGNED" className="bg-white text-slate-800">
+                          ASSIGNED
+                        </option>
+                        <option value="IN_PROGRESS" className="bg-white text-slate-800">
+                          IN_PROGRESS
+                        </option>
+                        <option value="PAUSED" className="bg-white text-slate-800">
+                          PAUSED
+                        </option>
+                        <option value="FLAG" className="bg-white text-rose-600">
+                          FLAG (Red)
+                        </option>
+                        <option value="DONE" className="bg-white text-emerald-700">
+                          DONE
+                        </option>
+                      </select>
                     </td>
 
-                    {/* J: 1st Link (Authentic Google Sheet Red / Green Cell Fill) */}
+                    {/* J: 1st Link (Add / Edit / Remove / Review) */}
                     <td
-                      className={`border-r border-slate-200 px-2.5 py-1.5 ${
+                      className={`border-r border-slate-200 px-2 py-1.5 ${
                         ep.edit1LinkColor === "RED"
                           ? "bg-rose-500 text-white"
                           : ep.edit1LinkColor === "GREEN"
@@ -568,54 +683,95 @@ export default function ProductionSheetPage() {
                       }`}
                     >
                       {ep.edit1Link ? (
-                        <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center justify-between gap-1">
                           <a
                             href={ep.edit1Link}
                             target="_blank"
                             rel="noreferrer"
-                            className="max-w-[115px] truncate font-mono text-[11px] font-semibold underline"
+                            className="max-w-[105px] truncate font-mono text-[11px] font-semibold underline"
                             title={ep.edit1FlagReason || ep.edit1Link}
                           >
                             {ep.edit1Link.replace("https://", "")}
                           </a>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setReviewModal({ ep, stage: "edit1" });
-                              setReviewRemark(ep.qc1Remark || "");
-                              setReviewAssignEditorId(ep.rev1EditorId || "");
-                            }}
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                              ep.edit1LinkColor === "NONE"
-                                ? "bg-[#5B5FC7] text-white"
-                                : "bg-black/20 text-current hover:bg-black/30"
-                            }`}
-                          >
-                            Review
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewModal({ ep, stage: "edit1" });
+                                setReviewRemark(ep.qc1Remark || "");
+                                setReviewAssignEditorId(ep.rev1EditorId || "");
+                              }}
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                ep.edit1LinkColor === "NONE"
+                                  ? "bg-[#5B5FC7] text-white"
+                                  : "bg-black/20 text-current hover:bg-black/30"
+                              }`}
+                            >
+                              Review
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLinkEditModal({ ep, stage: "edit1" });
+                                setLinkEditDraft(ep.edit1Link);
+                              }}
+                              className="rounded p-0.5 opacity-75 hover:bg-black/15 hover:opacity-100"
+                              title="Edit link"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateEpisodeCell(
+                                  ep.id,
+                                  { edit1Link: "", edit1LinkColor: "NONE" },
+                                  "Removed 1st Link (Col J)",
+                                  "edit1"
+                                )
+                              }
+                              className="rounded p-0.5 opacity-75 hover:bg-black/15 hover:opacity-100"
+                              title="Remove link"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
                         </div>
                       ) : (
-                        <span className="text-slate-300">—</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLinkEditModal({ ep, stage: "edit1" });
+                            setLinkEditDraft("");
+                          }}
+                          className="text-[11px] font-medium text-slate-400 hover:text-[#5B5FC7]"
+                        >
+                          + Add link
+                        </button>
                       )}
                     </td>
 
-                    {/* K: 1st Final QC */}
+                    {/* K: 1st Final QC (Editors + BMs dropdown) */}
                     <td className="border-r border-slate-200 px-2 py-1">
-                      <input
-                        defaultValue={ep.qc1By}
-                        onBlur={(e) => {
-                          if (e.target.value !== ep.qc1By) {
-                            updateEpisodeCell(
-                              ep.id,
-                              { qc1By: e.target.value },
-                              `Updated 1st Final QC to ${e.target.value}`,
-                              "rev1"
-                            );
-                          }
-                        }}
-                        placeholder="QC name..."
-                        className="w-24 rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-800 placeholder:text-slate-300 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
-                      />
+                      <select
+                        value={ep.qc1By || ""}
+                        onChange={(e) =>
+                          updateEpisodeCell(
+                            ep.id,
+                            { qc1By: e.target.value },
+                            `Updated 1st Final QC to ${e.target.value || "None"}`,
+                            "rev1"
+                          )
+                        }
+                        className="w-28 rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-800 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+                      >
+                        <option value="">— QC By —</option>
+                        {qcTeam.map((m) => (
+                          <option key={m.id} value={m.name}>
+                            {m.name} ({m.role.toUpperCase()})
+                          </option>
+                        ))}
+                      </select>
                     </td>
 
                     {/* L: Rev 1 Editor */}
@@ -636,9 +792,9 @@ export default function ProductionSheetPage() {
                       </select>
                     </td>
 
-                    {/* M: Changes Link */}
+                    {/* M: Changes Link (Add / Edit / Remove) */}
                     <td
-                      className={`border-r border-slate-200 px-2.5 py-1.5 ${
+                      className={`border-r border-slate-200 px-2 py-1.5 ${
                         ep.rev1LinkColor === "GREEN"
                           ? "bg-emerald-400 text-slate-950"
                           : ep.rev1LinkColor === "RED"
@@ -647,18 +803,55 @@ export default function ProductionSheetPage() {
                       }`}
                     >
                       {ep.rev1Link ? (
-                        <a
-                          href={ep.rev1Link}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="block max-w-[120px] truncate font-mono text-[11px] font-semibold underline"
-                        >
-                          {ep.rev1Link.replace("https://", "")}
-                        </a>
+                        <div className="flex items-center justify-between gap-1">
+                          <a
+                            href={ep.rev1Link}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="max-w-[105px] truncate font-mono text-[11px] font-semibold underline"
+                          >
+                            {ep.rev1Link.replace("https://", "")}
+                          </a>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLinkEditModal({ ep, stage: "rev1" });
+                                setLinkEditDraft(ep.rev1Link);
+                              }}
+                              className="rounded p-0.5 opacity-75 hover:bg-black/15 hover:opacity-100"
+                              title="Edit Changes Link"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateEpisodeCell(
+                                  ep.id,
+                                  { rev1Link: "", rev1LinkColor: "NONE" },
+                                  "Removed Changes Link (Col M)",
+                                  "rev1"
+                                )
+                              }
+                              className="rounded p-0.5 opacity-75 hover:bg-black/15 hover:opacity-100"
+                              title="Remove link"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
                       ) : (
-                        <span className="text-slate-400">
-                          {ep.rev1Status !== "NONE" ? ep.rev1Status : "—"}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLinkEditModal({ ep, stage: "rev1" });
+                            setLinkEditDraft("");
+                          }}
+                          className="text-[11px] font-medium text-slate-400 hover:text-[#5B5FC7]"
+                        >
+                          {ep.rev1Status !== "NONE" ? ep.rev1Status : "+ Add link"}
+                        </button>
                       )}
                     </td>
 
@@ -756,7 +949,17 @@ export default function ProductionSheetPage() {
 
         {authorizedShows.map((show) => {
           const active = show.id === activeShowId;
-          const count = episodes.filter((e) => e.showId === show.id).length;
+          const showEps = episodes.filter((e) => e.showId === show.id);
+          const count = showEps.length;
+          const uploadedCount = showEps.filter((e) => e.uploadStatus === "YES").length;
+          const pct = count > 0 ? Math.round((uploadedCount / count) * 100) : 0;
+          const barColor =
+            pct === 0
+              ? "bg-slate-300"
+              : pct === 100
+              ? "bg-emerald-500"
+              : "bg-amber-400";
+
           return (
             <button
               key={show.id}
@@ -765,16 +968,26 @@ export default function ProductionSheetPage() {
                 setActiveShowId(show.id);
                 setSelectedIds([]);
               }}
-              className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              title={`${show.tabName}: ${uploadedCount}/${count} uploaded (${pct}%)`}
+              className={`relative flex shrink-0 flex-col overflow-hidden rounded-lg px-3 pb-2 pt-1.5 text-xs font-semibold transition ${
                 active
                   ? "bg-white text-[#5B5FC7] shadow-xs ring-1 ring-slate-200"
                   : "text-slate-600 hover:bg-slate-200/60"
               }`}
             >
-              <span>{show.tabName}</span>
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-                {count}
-              </span>
+              <div className="flex items-center gap-2">
+                <span>{show.tabName}</span>
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+                  {uploadedCount}/{count}
+                </span>
+              </div>
+              {/* Show Progress Bar at bottom of tab (Gray -> Yellow -> Green) */}
+              <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-200/90">
+                <div
+                  className={`h-full transition-all duration-300 ${barColor}`}
+                  style={{ width: `${Math.max(pct, pct === 0 ? 100 : pct)}%` }}
+                />
+              </div>
             </button>
           );
         })}
@@ -1159,6 +1372,155 @@ export default function ProductionSheetPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Modal 6: Edit Raw & Script Asset Links (Cols D-E) */}
+      {assetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateEpisodeCell(
+                assetModal.id,
+                {
+                  rawVideoUrl: assetRawDraft.trim(),
+                  scriptUrl: assetScriptDraft.trim(),
+                },
+                `Updated Raw & Script asset links for EP ${assetModal.epNo}`,
+                "edit1"
+              );
+              setAssetModal(null);
+            }}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                Edit Asset Links — EP {assetModal.epNo}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAssetModal(null)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-xs">
+              <div>
+                <label className="mb-1 block font-medium text-slate-600">
+                  Raw Video URL (Col D)
+                </label>
+                <input
+                  value={assetRawDraft}
+                  onChange={(e) => setAssetRawDraft(e.target.value)}
+                  placeholder="https://drive.google.com/..."
+                  className="w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-2 text-slate-900 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-slate-600">
+                  Script URL (Col E)
+                </label>
+                <input
+                  value={assetScriptDraft}
+                  onChange={(e) => setAssetScriptDraft(e.target.value)}
+                  placeholder="https://docs.google.com/..."
+                  className="w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-2 text-slate-900 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAssetModal(null)}
+                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#5B5FC7] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4B4FB5]"
+              >
+                Save Asset Links
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal 7: Add / Edit Submitted Link (Col J or Col M) */}
+      {linkEditModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const clean = linkEditDraft.trim();
+              if (linkEditModal.stage === "edit1") {
+                updateEpisodeCell(
+                  linkEditModal.ep.id,
+                  {
+                    edit1Link: clean,
+                    edit1LinkColor: clean ? linkEditModal.ep.edit1LinkColor : "NONE",
+                  },
+                  clean ? "Updated 1st Link (Col J)" : "Cleared 1st Link (Col J)",
+                  "edit1"
+                );
+              } else {
+                updateEpisodeCell(
+                  linkEditModal.ep.id,
+                  {
+                    rev1Link: clean,
+                    rev1LinkColor: clean ? linkEditModal.ep.rev1LinkColor : "NONE",
+                  },
+                  clean ? "Updated Changes Link (Col M)" : "Cleared Changes Link (Col M)",
+                  "rev1"
+                );
+              }
+              setLinkEditModal(null);
+            }}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                {linkEditModal.stage === "edit1" ? "1st Link (Col J)" : "Changes Link (Col M)"} — EP{" "}
+                {linkEditModal.ep.epNo}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setLinkEditModal(null)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 text-xs">
+              <label className="mb-1 block font-medium text-slate-600">
+                Video Link URL (leave empty to remove)
+              </label>
+              <input
+                value={linkEditDraft}
+                onChange={(e) => setLinkEditDraft(e.target.value)}
+                placeholder="https://f.io/..."
+                className="w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-2 text-slate-900 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+                autoFocus
+              />
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setLinkEditModal(null)}
+                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#5B5FC7] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4B4FB5]"
+              >
+                Save Link
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </AppShell>

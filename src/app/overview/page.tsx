@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { AppShell, getInitials, getPresenceDot } from "@/components/AppShell";
 import { useApexStore } from "@/context/ApexStoreContext";
@@ -11,8 +11,19 @@ import {
   Flag,
 } from "lucide-react";
 
+const PRESENCE_RANK: Record<string, number> = {
+  available: 0,
+  busy: 1,
+  away: 2,
+  offline: 3,
+};
+
 export default function OverviewPage() {
   const { currentUser, authorizedShows, episodes, bandwidths } = useApexStore();
+  const [sortMode, setSortMode] = useState<"AVAILABLE" | "LOAD" | "NAME">(
+    "AVAILABLE"
+  );
+  const [availableOnly, setAvailableOnly] = useState(false);
 
   const showIds = new Set(authorizedShows.map((s) => s.id));
   const scopedEpisodes = episodes.filter((e) => showIds.has(e.showId));
@@ -29,10 +40,41 @@ export default function OverviewPage() {
   const completionPct =
     totalEps > 0 ? Math.round((uploaded / totalEps) * 100) : 0;
 
-  // SVG Donut math
+  const sortedBandwidths = useMemo(() => {
+    const filtered = availableOnly
+      ? bandwidths.filter((b) => b.editor.presenceStatus === "available")
+      : bandwidths;
+
+    return [...filtered].sort((a, b) => {
+      if (sortMode === "AVAILABLE") {
+        const rankDiff =
+          (PRESENCE_RANK[a.editor.presenceStatus] ?? 9) -
+          (PRESENCE_RANK[b.editor.presenceStatus] ?? 9);
+        if (rankDiff !== 0) return rankDiff;
+        return b.remainingLoad - a.remainingLoad;
+      }
+      if (sortMode === "LOAD") {
+        return b.utilizationPct - a.utilizationPct;
+      }
+      return a.editor.name.localeCompare(b.editor.name);
+    });
+  }, [bandwidths, sortMode, availableOnly]);
+
+  // Main Completion Donut math
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (completionPct / 100) * circumference;
+
+  // Avatar circular progress stroke math (56px container, r=25)
+  const avatarR = 25;
+  const avatarC = 2 * Math.PI * avatarR;
+
+  const getStrokeColor = (used: number, cap: number) => {
+    if (used <= 0) return "#CBD5E1"; // Gray
+    if (cap > 0 && used > cap) return "#EF4444"; // Red (Over target)
+    if (cap > 0 && used >= cap) return "#10B981"; // Green (Target met)
+    return "#F59E0B"; // Yellow (In progress)
+  };
 
   return (
     <AppShell
@@ -50,57 +92,140 @@ export default function OverviewPage() {
       }
     >
       <div className="mx-auto max-w-6xl space-y-6">
-        {/* Slack-Inspired Live Team Presence Avatar Strip */}
+        {/* Live Team Presence & Daily Output with Bandwidth Progress Stroke */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-800">
-              Live Team Presence & Daily Output
-            </span>
-            <Link
-              href="/team-mis"
-              className="flex items-center gap-1 text-xs font-semibold text-[#5B5FC7] hover:underline"
-            >
-              Open Team MIS <ArrowRight className="h-3 w-3" />
-            </Link>
-          </div>
-          <div className="flex items-center gap-4 overflow-x-auto pb-1">
-            {bandwidths.map((b) => (
-              <Link
-                key={b.editor.id}
-                href="/team-mis"
-                className="group flex shrink-0 flex-col items-center gap-1.5"
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-slate-800">
+                Live Team Presence & Daily Output
+              </span>
+              <span className="hidden items-center gap-1.5 text-[10px] text-slate-400 sm:inline-flex">
+                <span className="h-2 w-2 rounded-full bg-slate-300" /> 0%
+                <span className="h-2 w-2 rounded-full bg-amber-400" /> Active
+                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Met
+                <span className="h-2 w-2 rounded-full bg-rose-500" /> Over
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAvailableOnly((v) => !v)}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                  availableOnly
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
               >
-                <div className="relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#5B5FC7]/25 bg-[#EEF2FF] text-xs font-bold text-[#5B5FC7] transition group-hover:scale-105 group-hover:border-[#5B5FC7]">
-                  {getInitials(b.editor.name)}
-                  <span
-                    className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${getPresenceDot(
-                      b.editor.presenceStatus
-                    )}`}
-                    title={b.editor.presenceStatus}
-                  />
-                </div>
-                <span className="text-[11px] font-semibold text-slate-800">
-                  {b.editor.name}
-                </span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                    b.status === "over_target"
-                      ? "bg-amber-50 text-amber-700"
-                      : b.status === "target_met"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  {b.totalDailyLoad.toFixed(1)}/{b.capacity.toFixed(1)}
-                </span>
+                {availableOnly ? "✓ Available Only" : "Available Only"}
+              </button>
+
+              <select
+                value={sortMode}
+                onChange={(e) =>
+                  setSortMode(e.target.value as "AVAILABLE" | "LOAD" | "NAME")
+                }
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 focus:border-[#5B5FC7] focus:outline-none"
+              >
+                <option value="AVAILABLE">Sort: Available First</option>
+                <option value="LOAD">Sort: Highest Output %</option>
+                <option value="NAME">Sort: Name (A–Z)</option>
+              </select>
+
+              <Link
+                href="/team-mis"
+                className="flex items-center gap-1 text-xs font-semibold text-[#5B5FC7] hover:underline"
+              >
+                Team MIS <ArrowRight className="h-3 w-3" />
               </Link>
-            ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-5 overflow-x-auto pb-1 pt-1">
+            {sortedBandwidths.map((b) => {
+              const pct =
+                b.capacity > 0
+                  ? Math.min(100, Math.round((b.totalDailyLoad / b.capacity) * 100))
+                  : b.totalDailyLoad > 0
+                  ? 100
+                  : 0;
+              const strokeColor = getStrokeColor(b.totalDailyLoad, b.capacity);
+              const strokeDashoffset =
+                b.totalDailyLoad <= 0
+                  ? avatarC
+                  : avatarC - (pct / 100) * avatarC;
+
+              return (
+                <Link
+                  key={b.editor.id}
+                  href="/team-mis"
+                  className="group flex shrink-0 flex-col items-center gap-1.5"
+                  title={`${b.editor.name} (${b.editor.role.toUpperCase()}) • ${b.totalDailyLoad.toFixed(1)}/${b.capacity.toFixed(1)} • ${b.editor.presenceStatus}`}
+                >
+                  {/* Circular Bandwidth Progress Stroke Ring */}
+                  <div className="relative flex h-14 w-14 items-center justify-center transition group-hover:scale-105">
+                    <svg
+                      className="h-14 w-14 -rotate-90"
+                      viewBox="0 0 56 56"
+                    >
+                      <circle
+                        cx="28"
+                        cy="28"
+                        r={avatarR}
+                        stroke="#E2E8F0"
+                        strokeWidth="3.5"
+                        fill="none"
+                      />
+                      <circle
+                        cx="28"
+                        cy="28"
+                        r={avatarR}
+                        stroke={strokeColor}
+                        strokeWidth="3.5"
+                        strokeLinecap="round"
+                        fill="none"
+                        strokeDasharray={avatarC}
+                        strokeDashoffset={strokeDashoffset}
+                      />
+                    </svg>
+                    <div className="absolute flex h-10 w-10 items-center justify-center rounded-full bg-[#EEF2FF] text-xs font-bold text-[#5B5FC7]">
+                      {getInitials(b.editor.name)}
+                    </div>
+                    <span
+                      className={`absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-white ${getPresenceDot(
+                        b.editor.presenceStatus
+                      )}`}
+                    />
+                  </div>
+
+                  <div className="text-center">
+                    <p className="text-[11px] font-semibold leading-tight text-slate-800">
+                      {b.editor.name}
+                    </p>
+                    <span
+                      className={`mt-0.5 inline-block rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                        b.totalDailyLoad <= 0
+                          ? "bg-slate-100 text-slate-500"
+                          : b.capacity > 0 && b.totalDailyLoad > b.capacity
+                          ? "bg-rose-50 text-rose-600"
+                          : b.capacity > 0 && b.totalDailyLoad >= b.capacity
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-amber-50 text-amber-700"
+                      }`}
+                    >
+                      {b.capacity > 0
+                        ? `${b.totalDailyLoad.toFixed(1)}/${b.capacity.toFixed(1)}`
+                        : `${b.totalDailyLoad.toFixed(1)} QC`}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
 
         {/* Teams Admin Center 3-Column Health Row */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-          {/* Card 1: Completion Donut Ring */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900">
               Production Completion
@@ -154,7 +279,6 @@ export default function OverviewPage() {
             </div>
           </div>
 
-          {/* Card 2: Show-by-Show Health */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-900">
@@ -185,7 +309,13 @@ export default function OverviewPage() {
                     </div>
                     <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-[#5B5FC7]"
+                        className={`h-full rounded-full ${
+                          pct === 100
+                            ? "bg-emerald-500"
+                            : pct > 0
+                            ? "bg-amber-400"
+                            : "bg-slate-300"
+                        }`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -195,7 +325,6 @@ export default function OverviewPage() {
             </div>
           </div>
 
-          {/* Card 3: Top Issues / Red Flags (Teams Admin Center style) */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
             <h2 className="text-sm font-bold text-slate-900">
               Top Production Alerts
@@ -206,7 +335,7 @@ export default function OverviewPage() {
                   {flagged.length}
                 </p>
                 <p className="text-xs text-slate-500">
-                  episodes currently red-flagged by editors
+                  episodes currently red-flagged
                 </p>
               </div>
               <div>
@@ -220,12 +349,13 @@ export default function OverviewPage() {
               <div>
                 <p className="text-2xl font-bold text-emerald-600">
                   {
-                    bandwidths.filter((b) => b.editor.presenceStatus === "available")
-                      .length
+                    bandwidths.filter(
+                      (b) => b.editor.presenceStatus === "available"
+                    ).length
                   }
                 </p>
                 <p className="text-xs text-slate-500">
-                  editors currently Available (green dot)
+                  team members currently Available
                 </p>
               </div>
             </div>
@@ -253,44 +383,46 @@ export default function OverviewPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[540px] text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="pb-2 font-semibold">Episode</th>
-                  <th className="pb-2 font-semibold">Issue / Flag Reason</th>
-                  <th className="pb-2 font-semibold">Sheet Row</th>
-                  <th className="pb-2 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {flagged.map((ep) => (
-                  <tr key={ep.id} className="hover:bg-slate-50">
-                    <td className="py-3 font-semibold text-slate-900">
-                      EP {ep.epNo}{" "}
-                      <span className="font-mono text-[11px] font-normal text-slate-400">
-                        #{ep.taskId}
-                      </span>
-                    </td>
-                    <td className="py-3 text-rose-600">
-                      <span className="inline-flex items-center gap-1.5">
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        {ep.edit1FlagReason || ep.rev1FlagReason || "Raw file issue"}
-                      </span>
-                    </td>
-                    <td className="py-3 font-mono text-slate-500">
-                      Row #{ep.sheetRowNumber}
-                    </td>
-                    <td className="py-3 text-right">
-                      <Link
-                        href="/sheet"
-                        className="font-semibold text-[#5B5FC7] hover:underline"
-                      >
-                        Review in Sheet
-                      </Link>
-                    </td>
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="pb-2 font-semibold">Episode</th>
+                    <th className="pb-2 font-semibold">Issue / Flag Reason</th>
+                    <th className="pb-2 font-semibold">Sheet Row</th>
+                    <th className="pb-2 text-right font-semibold">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {flagged.map((ep) => (
+                    <tr key={ep.id} className="hover:bg-slate-50">
+                      <td className="py-3 font-semibold text-slate-900">
+                        EP {ep.epNo}{" "}
+                        <span className="font-mono text-[11px] font-normal text-slate-400">
+                          #{ep.taskId}
+                        </span>
+                      </td>
+                      <td className="py-3 text-rose-600">
+                        <span className="inline-flex items-center gap-1.5">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          {ep.edit1FlagReason ||
+                            ep.rev1FlagReason ||
+                            "Raw file issue"}
+                        </span>
+                      </td>
+                      <td className="py-3 font-mono text-slate-500">
+                        Row #{ep.sheetRowNumber}
+                      </td>
+                      <td className="py-3 text-right">
+                        <Link
+                          href="/sheet"
+                          className="font-semibold text-[#5B5FC7] hover:underline"
+                        >
+                          Review in Sheet
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
