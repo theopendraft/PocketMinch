@@ -209,9 +209,9 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         setHydrated(true);
       });
 
-    // Listen for Google OAuth session
-    supabase.auth.getSession().then(({ data }) => {
-      const email = data.session?.user?.email?.toLowerCase();
+    // Helper to bind a Supabase Google OAuth session to a PocketMinch user
+    const bindOAuthEmail = (emailRaw?: string, fullName?: string) => {
+      const email = emailRaw?.toLowerCase();
       if (!email || cancelled) return;
       setUsers((prev) => {
         const existing = prev.find((u) => u.email.toLowerCase() === email);
@@ -222,20 +222,38 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         const newUser: UserProfile = {
           id: `u-g-${Date.now()}`,
           email,
-          name:
-            (data.session?.user?.user_metadata?.full_name as string) ||
-            email.split("@")[0],
+          name: fullName || email.split("@")[0],
           editorId: `ED-${prev.length + 1}`,
-          sheetAlias: email.split("@")[0],
+          sheetAlias: (fullName || email.split("@")[0]).split(" ")[0],
           role: "editor",
-          dailyCapacity: 4.0,
+          seniority: "Junior",
+          dailyCapacity: 5.0,
           presenceStatus: "available",
           active: true,
         };
         setCurrentUserId(newUser.id);
         return [...prev, newUser];
       });
+    };
+
+    // Listen for initial session AND live OAuth callback events
+    supabase.auth.getSession().then(({ data }) => {
+      bindOAuthEmail(
+        data.session?.user?.email,
+        data.session?.user?.user_metadata?.full_name as string | undefined
+      );
     });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (session?.user?.email) {
+          bindOAuthEmail(
+            session.user.email,
+            session.user.user_metadata?.full_name as string | undefined
+          );
+        }
+      }
+    );
 
     // Subscribe to Realtime changes across all connected devices
     const channel = supabase
@@ -260,6 +278,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true;
+      authListener?.subscription.unsubscribe();
       supabase?.removeChannel(channel);
     };
   }, []);

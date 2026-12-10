@@ -26,6 +26,7 @@ import {
   Layers,
   MessageSquare,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   Users,
@@ -151,6 +152,29 @@ export default function ProductionSheetPage() {
   const [copiedDelivery, setCopiedDelivery] = useState(false);
   const [newBrandModalOpen, setNewBrandModalOpen] = useState(false);
   const [newBrandName, setNewBrandName] = useState("");
+  const [pullingSheet, setPullingSheet] = useState(false);
+  const [pullStatusMsg, setPullStatusMsg] = useState("");
+
+  const handlePullFromGoogleSheet = async () => {
+    setPullingSheet(true);
+    setPullStatusMsg("");
+    try {
+      const res = await fetch("/api/sync/sheet-webhook", { method: "GET" });
+      const data = await res.json();
+      if (data.ok) {
+        setPullStatusMsg(
+          `Synced ${data.showCount} tabs & ${data.episodeCount} episodes!`
+        );
+      } else {
+        setPullStatusMsg(data.error || "Sync failed");
+      }
+    } catch {
+      setPullStatusMsg("Network error while pulling sheet");
+    } finally {
+      setPullingSheet(false);
+      setTimeout(() => setPullStatusMsg(""), 5000);
+    }
+  };
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -523,6 +547,23 @@ export default function ProductionSheetPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePullFromGoogleSheet}
+            disabled={pullingSheet}
+            className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+            title="Pull all tabs and rows from your live Google Sheet into PocketMinch"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${pullingSheet ? "animate-spin" : ""}`}
+            />
+            {pullingSheet ? "Syncing..." : "Pull Google Sheet"}
+          </button>
+          {pullStatusMsg && (
+            <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+              {pullStatusMsg}
+            </span>
+          )}
           <button
             type="button"
             onClick={handleOpenAutoAssign}

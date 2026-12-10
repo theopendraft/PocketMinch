@@ -3,9 +3,9 @@ import "./globals.css";
 import { ApexStoreProvider } from "@/context/ApexStoreContext";
 
 export const metadata: Metadata = {
-  title: "Apex Studio OS — Video Production & Task Manager",
+  title: "PocketMinch — Video Production & Task Manager",
   description:
-    "Microsoft Teams, Jira, Slack & GitHub inspired video production management with in-app Google Sheets sync and weighted bandwidth.",
+    "PocketMinch production workspace with Google Sheets two-way sync, weighted editor bandwidth, drag-and-drop Kanban, and GitHub activity history.",
 };
 
 export default function RootLayout({

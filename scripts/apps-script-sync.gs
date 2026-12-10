@@ -173,6 +173,83 @@ function doPost(e) {
   }
 }
 
+/**
+ * DIRECTION 3: Full Sheet Export (doGet endpoint)
+ * Lets PocketMinch pull ALL Show tabs & rows from this Google Sheet in 1 click!
+ */
+function doGet(e) {
+  try {
+    const secret = (e && e.parameter && e.parameter.secret) || "";
+    if (secret !== WEBHOOK_SECRET) {
+      return jsonResponse({ error: "Unauthorized" });
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const allSheets = ss.getSheets();
+    const tabs = [];
+
+    for (let s = 0; s < allSheets.length; s++) {
+      const sheet = allSheets[s];
+      const lastRow = sheet.getLastRow();
+      if (lastRow <= 1) continue;
+
+      const maxCols = Math.min(19, Math.max(sheet.getLastColumn(), 1));
+      const values = sheet.getRange(2, 1, lastRow - 1, maxCols).getValues();
+      const bgsJ =
+        maxCols >= COLS.EDIT1_LINK
+          ? sheet.getRange(2, COLS.EDIT1_LINK, lastRow - 1, 1).getBackgrounds()
+          : [];
+      const bgsM =
+        maxCols >= COLS.REV1_LINK
+          ? sheet.getRange(2, COLS.REV1_LINK, lastRow - 1, 1).getBackgrounds()
+          : [];
+
+      const rows = [];
+      for (let i = 0; i < values.length; i++) {
+        const v = values[i];
+        const epNo = String(v[COLS.EP_NO - 1] || "").trim();
+        const taskId = String(v[COLS.TASK_ID - 1] || "").trim();
+        if (!epNo && !taskId) continue;
+
+        rows.push({
+          sheetRowNumber: i + 2,
+          epNo: epNo,
+          taskId: taskId,
+          remarks: String(v[COLS.REMARKS - 1] || "").trim(),
+          rawVideoUrl: String(v[COLS.RAW_VIDEO - 1] || "").trim(),
+          scriptUrl: String(v[COLS.SCRIPT - 1] || "").trim(),
+          initialQcBy: String(v[COLS.INITIAL_QC_BY - 1] || "").trim(),
+          initialQcStatus: String(v[COLS.INITIAL_QC_STATUS - 1] || "").trim(),
+          edit1Editor: String(v[COLS.EDIT1_EDITOR - 1] || "").trim(),
+          edit1Status: String(v[COLS.EDIT1_STATUS - 1] || "").trim(),
+          edit1Link: String(v[COLS.EDIT1_LINK - 1] || "").trim(),
+          edit1LinkColor: bgsJ[i] ? classifyBgColor(bgsJ[i][0]) : "NONE",
+          qc1By: String(v[COLS.QC1_BY - 1] || "").trim(),
+          rev1Editor: String(v[COLS.REV1_EDITOR - 1] || "").trim(),
+          rev1Link: String(v[COLS.REV1_LINK - 1] || "").trim(),
+          rev1LinkColor: bgsM[i] ? classifyBgColor(bgsM[i][0]) : "NONE",
+          rev2InputLink: String(v[COLS.REV2_INPUT_LINK - 1] || "").trim(),
+          qc2By: String(v[COLS.QC2_BY - 1] || "").trim(),
+          rev2Editor: String(v[COLS.REV2_EDITOR - 1] || "").trim(),
+          rev2Link: String(v[COLS.REV2_LINK - 1] || "").trim(),
+          uploadStatus: String(v[COLS.UPLOAD_STATUS - 1] || "").trim(),
+          uploadedBy: String(v[COLS.UPLOADED_BY - 1] || "").trim(),
+        });
+      }
+
+      tabs.push({ tabName: sheet.getName(), rows: rows });
+    }
+
+    return jsonResponse({
+      ok: true,
+      spreadsheetName: ss.getName(),
+      tabs: tabs,
+    });
+  } catch (err) {
+    return jsonResponse({ error: err.message });
+  }
+}
+
 function applyLinkColor(range, colorCode, flagReason) {
   if (colorCode === "RED") {
     range.setBackground(COLOR_RED).setFontColor("#ffffff");

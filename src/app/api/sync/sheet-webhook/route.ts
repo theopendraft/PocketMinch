@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { SEED_USERS } from "@/lib/seedData";
 import { EpisodeTask, ShowTab, UserProfile } from "@/types/apex";
 
 function getSupabaseServer() {
@@ -9,6 +10,198 @@ function getSupabaseServer() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
   return createClient(url, key);
+}
+
+/**
+ * GET /api/sync/sheet-webhook
+ * Pulls ALL tabs & rows from the live Google Sheet (via Apps Script doGet)
+ * and syncs them directly into Supabase `workspace_sync` (apex-prod-v2).
+ */
+export async function GET() {
+  try {
+    const appsScriptUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
+    const secret =
+      process.env.SHEET_WEBHOOK_SECRET || "apex-pocket-sync-2026-secure-key";
+
+    if (!appsScriptUrl || appsScriptUrl.includes("your-deployment-id")) {
+      return NextResponse.json(
+        { error: "GOOGLE_APPS_SCRIPT_WEBHOOK_URL is not configured on server." },
+        { status: 400 }
+      );
+    }
+
+    const res = await fetch(
+      `${appsScriptUrl}?secret=${encodeURIComponent(secret)}`,
+      { method: "GET", redirect: "follow" }
+    );
+    const payload = await res.json();
+
+    if (!payload.ok || !Array.isArray(payload.tabs)) {
+      return NextResponse.json(
+        {
+          error:
+            payload.error ||
+            "Apps Script doGet returned unexpected format. Make sure you updated Code.gs and created a New Version deployment!",
+        },
+        { status: 400 }
+      );
+    }
+
+    const sb = getSupabaseServer();
+    if (!sb) {
+      return NextResponse.json(
+        { error: "Supabase not configured" },
+        { status: 500 }
+      );
+    }
+
+    const { data: existingRow } = await sb
+      .from("workspace_sync")
+      .select("state")
+      .eq("id", "apex-prod-v2")
+      .maybeSingle();
+
+    const prevState = (existingRow?.state || {}) as Record<string, unknown>;
+    const users: UserProfile[] =
+      Array.isArray(prevState.users) && prevState.users.length > 0
+        ? (prevState.users as UserProfile[])
+        : SEED_USERS;
+
+    const matchUser = (rawName?: string) => {
+      const clean = (rawName || "").trim().toLowerCase();
+      if (!clean) return null;
+      return (
+        users.find(
+          (u) =>
+            u.name.toLowerCase() === clean ||
+            u.sheetAlias.toLowerCase() === clean ||
+            u.editorId.toLowerCase() === clean
+        ) || null
+      );
+    };
+
+    const nowIso = new Date().toISOString();
+    const brandName = payload.spreadsheetName || "PocketMinch";
+    const shows: ShowTab[] = [];
+    const episodes: EpisodeTask[] = [];
+    const defaultBmId = users.find((u) => u.role === "bm")?.id || "u-bm";
+
+    for (const tab of payload.tabs as Array<{
+      tabName: string;
+      rows: Array<Record<string, string | number>>;
+    }>) {
+      const showId = `show-${tab.tabName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")}`;
+      shows.push({
+        id: showId,
+        brandName,
+        tabName: tab.tabName,
+        targetEpisodes: tab.rows.length,
+        ownerBmId: defaultBmId,
+      });
+
+      for (const r of tab.rows) {
+        const edit1User = matchUser(String(r.edit1Editor || ""));
+        const rev1User = matchUser(String(r.rev1Editor || ""));
+        const rev2User = matchUser(String(r.rev2Editor || ""));
+        const uploadUser = matchUser(String(r.uploadedBy || ""));
+        const rawStatus = String(r.edit1Status || "").toUpperCase();
+        const isUploaded = String(r.uploadStatus || "").toUpperCase() === "YES";
+
+        const edit1Status = rawStatus.includes("DONE")
+          ? "DONE"
+          : rawStatus.includes("FLAG")
+          ? "FLAG"
+          : rawStatus.includes("PAUSE")
+          ? "PAUSED"
+          : rawStatus.includes("PROG")
+          ? "IN_PROGRESS"
+          : edit1User
+          ? "ASSIGNED"
+          : "UNASSIGNED";
+
+        const epRemarks = isUploaded
+          ? "COMPLETED"
+          : edit1Status === "FLAG"
+          ? "FLAGGED"
+          : edit1User
+          ? "IN_PROGRESS"
+          : "UNASSIGNED";
+
+        episodes.push({
+          id: `ep-${showId}-${r.sheetRowNumber}`,
+          showId,
+          sheetRowNumber: Number(r.sheetRowNumber),
+          epNo: String(r.epNo || ""),
+          taskId: String(r.taskId || ""),
+          remarks: epRemarks,
+          rawVideoUrl: String(r.rawVideoUrl || ""),
+          scriptUrl: String(r.scriptUrl || ""),
+          initialQcBy: String(r.initialQcBy || ""),
+          initialQcStatus: String(r.initialQcStatus || "Pending"),
+          edit1EditorId: edit1User?.id || null,
+          edit1Status,
+          edit1Link: String(r.edit1Link || ""),
+          edit1LinkColor: (String(r.edit1LinkColor || "NONE") as "NONE" | "RED" | "GREEN"),
+          qc1By: String(r.qc1By || ""),
+          rev1EditorId: rev1User?.id || null,
+          rev1Status: rev1User
+            ? String(r.rev1Link || "")
+              ? "DONE"
+              : "ASSIGNED"
+            : "NONE",
+          rev1Link: String(r.rev1Link || ""),
+          rev1LinkColor: (String(r.rev1LinkColor || "NONE") as "NONE" | "RED" | "GREEN"),
+          rev2InputLink: String(r.rev2InputLink || ""),
+          qc2By: String(r.qc2By || ""),
+          rev2EditorId: rev2User?.id || null,
+          rev2Status: rev2User
+            ? String(r.rev2Link || "")
+              ? "DONE"
+              : "ASSIGNED"
+            : "NONE",
+          rev2Link: String(r.rev2Link || ""),
+          rev2LinkColor: "NONE",
+          uploadStatus: isUploaded ? "YES" : "PENDING",
+          uploadedById: uploadUser?.id || null,
+          updatedAt: nowIso,
+          lastSyncedAt: nowIso,
+        });
+      }
+    }
+
+    // Ensure all BMs can access imported shows
+    const showIds = shows.map((s) => s.id);
+    const updatedUsers = users.map((u) =>
+      u.role === "bm" ? { ...u, managedShowIds: showIds } : u
+    );
+
+    await sb.from("workspace_sync").upsert({
+      id: "apex-prod-v2",
+      state: {
+        ...prevState,
+        _sender: "sheet-full-pull",
+        users: updatedUsers,
+        shows,
+        episodes,
+        extraBrands: [brandName],
+      },
+      updated_at: nowIso,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      brandName,
+      showCount: shows.length,
+      episodeCount: episodes.length,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Full sheet pull failed" },
+      { status: 500 }
+    );
+  }
 }
 
 /**

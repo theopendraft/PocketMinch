@@ -88,7 +88,7 @@ export default function SettingsPage() {
           <section className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-              Google Sheets Two-Way Sync (Apex Internal 2)
+              Google Sheets Two-Way Sync (PocketMinch)
             </div>
             <p className="text-xs text-slate-500">
               In-app spreadsheet edits sync automatically to{" "}

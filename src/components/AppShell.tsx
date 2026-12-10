@@ -256,7 +256,7 @@ export function AppShell({
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold tracking-tight text-slate-900">
-              Apex Studio
+              PocketMinch
             </p>
             <p className="truncate text-[11px] text-slate-400">{roleLabel}</p>
           </div>
@@ -286,7 +286,7 @@ export function AppShell({
                   <Clapperboard className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-900">Apex Studio</p>
+                  <p className="text-sm font-bold text-slate-900">PocketMinch</p>
                   <p className="text-[11px] text-slate-400">{roleLabel}</p>
                 </div>
               </div>

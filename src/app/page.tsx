@@ -40,7 +40,7 @@ export default function LandingPage() {
               <Clapperboard className="h-4 w-4" />
             </div>
             <span className="text-sm font-bold tracking-tight text-slate-900">
-              Apex Studio
+              PocketMinch
             </span>
           </Link>
 
@@ -95,7 +95,7 @@ export default function LandingPage() {
               href="/login"
               className="flex items-center gap-2 rounded-full bg-[#5B5FC7] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#5B5FC7]/25 transition hover:-translate-y-0.5 hover:bg-[#4B4FB5]"
             >
-              Sign in to Studio
+              Sign in to PocketMinch
               <ArrowRight className="h-4 w-4" />
             </Link>
             <a
@@ -145,7 +145,7 @@ export default function LandingPage() {
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
                 </div>
                 <span className="rounded-full bg-white px-3 py-0.5 font-mono text-[10px] font-medium text-slate-400 ring-1 ring-slate-200/80">
-                  apex-studio.os / {activeTab.toLowerCase()}
+                  pocketminch.app / {activeTab.toLowerCase()}
                 </span>
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -518,7 +518,7 @@ export default function LandingPage() {
       <footer className="border-t border-slate-100 px-4 py-8 text-center text-xs text-slate-400">
         <span className="inline-flex items-center gap-1.5 font-medium text-slate-500">
           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-          Apex Studio OS
+          PocketMinch
         </span>{" "}
         • In-House Video Production Platform
       </footer>
