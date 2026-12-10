@@ -186,7 +186,7 @@ export async function GET() {
       u.role === "bm" ? { ...u, managedShowIds: showIds } : u
     );
 
-    await sb.from("workspace_sync").upsert({
+    const { error: upsertErr } = await sb.from("workspace_sync").upsert({
       id: "apex-prod-v2",
       state: {
         ...prevState,
@@ -199,11 +199,21 @@ export async function GET() {
       updated_at: nowIso,
     });
 
+    if (upsertErr) {
+      return NextResponse.json(
+        { error: `Supabase save failed: ${upsertErr.message}` },
+        { status: 500 }
+      );
+    }
+
     return NextResponse.json({
       ok: true,
       brandName,
       showCount: shows.length,
       episodeCount: episodes.length,
+      users: updatedUsers,
+      shows,
+      episodes,
     });
   } catch (err) {
     return NextResponse.json(

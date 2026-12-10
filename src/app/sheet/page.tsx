@@ -141,6 +141,7 @@ export default function ProductionSheetPage() {
     bulkAssignEditor,
     bmReviewVideo,
     updateEpisodeCell,
+    syncFromGoogleSheet,
   } = useApexStore();
 
   const [activeBrand, setActiveBrand] = useState<string>("ALL");
@@ -158,22 +159,14 @@ export default function ProductionSheetPage() {
   const handlePullFromGoogleSheet = async () => {
     setPullingSheet(true);
     setPullStatusMsg("");
-    try {
-      const res = await fetch("/api/sync/sheet-webhook", { method: "GET" });
-      const data = await res.json();
-      if (data.ok) {
-        setPullStatusMsg(
-          `Synced ${data.showCount} tabs & ${data.episodeCount} episodes!`
-        );
-      } else {
-        setPullStatusMsg(data.error || "Sync failed");
-      }
-    } catch {
-      setPullStatusMsg("Network error while pulling sheet");
-    } finally {
-      setPullingSheet(false);
-      setTimeout(() => setPullStatusMsg(""), 5000);
+    const res = await syncFromGoogleSheet();
+    setPullStatusMsg(res.message);
+    if (res.ok) {
+      setActiveBrand("ALL");
+      setActiveShowId("");
     }
+    setPullingSheet(false);
+    setTimeout(() => setPullStatusMsg(""), 6000);
   };
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("ALL");

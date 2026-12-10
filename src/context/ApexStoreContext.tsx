@@ -115,7 +115,8 @@ interface ApexStoreContextValue {
   ) => { ok: boolean; error?: string };
   submitEod: (notes: string) => void;
 
-  // Notifications
+  // Notifications & Sync
+  syncFromGoogleSheet: () => Promise<{ ok: boolean; message: string }>;
   markAllNotificationsRead: () => void;
   resetDemoData: () => void;
 }
@@ -141,6 +142,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     isSupabaseConfigured ? "Connecting to Supabase..." : "Local Demo Mode"
   );
   const isRemoteApplyingRef = useRef(false);
+  const initialMountSyncedRef = useRef(false);
   const clientIdRef = useRef(`c-${Math.random().toString(36).slice(2, 10)}`);
 
   // 1. Load from localStorage first (instant paint), then hydrate & subscribe to Supabase Realtime
@@ -309,6 +311,11 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (!supabase || isRemoteApplyingRef.current) return;
+    // Skip the very first hydration pass so a newly opened tab never overwrites Supabase cloud state
+    if (!initialMountSyncedRef.current) {
+      initialMountSyncedRef.current = true;
+      return;
+    }
 
     const timer = setTimeout(() => {
       supabase
@@ -1102,6 +1109,44 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  const syncFromGoogleSheet = async (): Promise<{
+    ok: boolean;
+    message: string;
+  }> => {
+    setSyncStatus("Pulling live Google Sheet...");
+    try {
+      const res = await fetch("/api/sync/sheet-webhook", {
+        method: "GET",
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setSyncStatus("Google Sheet sync error");
+        return { ok: false, message: data.error || "Sync failed" };
+      }
+
+      isRemoteApplyingRef.current = true;
+      if (Array.isArray(data.users)) setUsers(data.users);
+      if (Array.isArray(data.shows)) setShows(data.shows);
+      if (Array.isArray(data.episodes)) setEpisodes(data.episodes);
+      if (data.brandName) setExtraBrands([data.brandName]);
+      setTimeout(() => {
+        isRemoteApplyingRef.current = false;
+      }, 200);
+
+      setSyncStatus(
+        `Synced ${data.showCount} tabs • ${data.episodeCount} episodes`
+      );
+      return {
+        ok: true,
+        message: `Loaded ${data.showCount} tabs & ${data.episodeCount} episodes from ${data.brandName}!`,
+      };
+    } catch {
+      setSyncStatus("Sync network error");
+      return { ok: false, message: "Network error while pulling sheet" };
+    }
+  };
+
   const resetDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
     setUsers(SEED_USERS);
@@ -1150,6 +1195,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         updateEpisodeCell,
         editorUpdateMyTask,
         submitEod,
+        syncFromGoogleSheet,
         markAllNotificationsRead,
         resetDemoData,
       }}
