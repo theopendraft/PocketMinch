@@ -1,15 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { EpisodeTask, ShowTab, UserProfile } from "@/types/apex";
+
+function getSupabaseServer() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key);
+}
 
 /**
  * POST /api/sync/sheet-webhook
  * Receives real-time row edits from Google Apps Script (scripts/apps-script-sync.gs)
- * when a Brand Manager tags an Editor ID or updates a row in "Apex Internal 2".
+ * when a Brand Manager edits any row in "Apex Internal 2", updates Supabase
+ * `workspace_sync`, and broadcasts live to all connected browsers via Realtime!
  */
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const expectedSecret =
-      process.env.SHEET_WEBHOOK_SECRET || "apex-sync-secret-change-me";
+      process.env.SHEET_WEBHOOK_SECRET || "apex-pocket-sync-2026-secure-key";
 
     if (body.secret !== expectedSecret) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -24,22 +36,218 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // In live Supabase mode, upsert into `shows` & `episodes`, compute weighted bandwidth,
-    // create a `notifications` row for the tagged editor, and return any soft bandwidthWarning.
-    // Here we return a structured acknowledgment ready for Apps Script cell-note feedback.
-    const normalizedEdit1 = (row.edit1Editor || "").trim();
-    const normalizedRev1 = (row.rev1Editor || "").trim();
+    const sb = getSupabaseServer();
+    if (!sb) {
+      return NextResponse.json({
+        ok: true,
+        mode: "no-supabase",
+        syncedAt: new Date().toISOString(),
+      });
+    }
+
+    // Load current workspace snapshot from Supabase
+    const { data: existingRow } = await sb
+      .from("workspace_sync")
+      .select("state")
+      .eq("id", "apex-main")
+      .maybeSingle();
+
+    const state = (existingRow?.state || {}) as {
+      _sender?: string;
+      users?: UserProfile[];
+      shows?: ShowTab[];
+      episodes?: EpisodeTask[];
+      notifications?: Array<Record<string, unknown>>;
+      events?: Array<Record<string, unknown>>;
+      [key: string]: unknown;
+    };
+
+    const users: UserProfile[] = Array.isArray(state.users) ? state.users : [];
+    const shows: ShowTab[] = Array.isArray(state.shows) ? [...state.shows] : [];
+    const episodes: EpisodeTask[] = Array.isArray(state.episodes)
+      ? [...state.episodes]
+      : [];
+    const notifications = Array.isArray(state.notifications)
+      ? [...state.notifications]
+      : [];
+
+    // 1. Find or create Show tab
+    let show = shows.find(
+      (s) => s.tabName.trim().toLowerCase() === String(tabName).trim().toLowerCase()
+    );
+    if (!show) {
+      show = {
+        id: `show-gs-${Date.now()}`,
+        brandName: "Pocket — Apex Internal 2",
+        tabName: String(tabName).trim(),
+        targetEpisodes: 30,
+        ownerBmId: users.find((u) => u.role === "bm")?.id || "u-bm",
+      };
+      shows.push(show);
+    }
+
+    // Helper to match Sheet editor name / Editor ID
+    const matchUser = (rawName?: string) => {
+      const clean = (rawName || "").trim().toLowerCase();
+      if (!clean) return null;
+      return (
+        users.find(
+          (u) =>
+            u.name.toLowerCase() === clean ||
+            u.sheetAlias.toLowerCase() === clean ||
+            u.editorId.toLowerCase() === clean
+        ) || null
+      );
+    };
+
+    const edit1User = matchUser(row.edit1Editor);
+    const rev1User = matchUser(row.rev1Editor);
+    const rev2User = matchUser(row.rev2Editor);
+    const uploadUser = matchUser(row.uploadedBy);
+
+    // 2. Find existing Episode by (showId + sheetRowNumber) or (showId + taskId)
+    const idx = episodes.findIndex(
+      (e) =>
+        e.showId === show!.id &&
+        (e.sheetRowNumber === Number(sheetRowNumber) ||
+          (row.taskId && e.taskId === String(row.taskId).trim()))
+    );
+
+    const nowIso = new Date().toISOString();
+    const epNo = String(row.epNo || "").trim() || String(sheetRowNumber - 1);
+    const taskId = String(row.taskId || "").trim() || `GS-${sheetRowNumber}`;
+
+    const mapStatus = (raw?: string) => {
+      const s = (raw || "").trim().toUpperCase();
+      if (s.includes("DONE")) return "DONE" as const;
+      if (s.includes("FLAG")) return "FLAG" as const;
+      if (s.includes("PAUSE")) return "PAUSED" as const;
+      if (s.includes("PROG")) return "IN_PROGRESS" as const;
+      return edit1User ? ("ASSIGNED" as const) : ("UNASSIGNED" as const);
+    };
+
+    const updatedEpisode: EpisodeTask =
+      idx >= 0
+        ? {
+            ...episodes[idx],
+            epNo,
+            taskId,
+            rawVideoUrl: row.rawVideoUrl || episodes[idx].rawVideoUrl,
+            scriptUrl: row.scriptUrl || episodes[idx].scriptUrl,
+            initialQcBy: row.initialQcBy || episodes[idx].initialQcBy,
+            edit1EditorId: edit1User ? edit1User.id : episodes[idx].edit1EditorId,
+            edit1Status: row.edit1Status
+              ? mapStatus(row.edit1Status)
+              : edit1User && episodes[idx].edit1Status === "UNASSIGNED"
+              ? "ASSIGNED"
+              : episodes[idx].edit1Status,
+            edit1Link: row.edit1Link ?? episodes[idx].edit1Link,
+            edit1LinkColor: row.edit1LinkColor || episodes[idx].edit1LinkColor,
+            qc1By: row.qc1By || episodes[idx].qc1By,
+            rev1EditorId: rev1User ? rev1User.id : episodes[idx].rev1EditorId,
+            rev1Status:
+              rev1User && episodes[idx].rev1Status === "NONE"
+                ? "ASSIGNED"
+                : episodes[idx].rev1Status,
+            rev1Link: row.rev1Link ?? episodes[idx].rev1Link,
+            rev1LinkColor: row.rev1LinkColor || episodes[idx].rev1LinkColor,
+            rev2EditorId: rev2User ? rev2User.id : episodes[idx].rev2EditorId,
+            uploadStatus:
+              String(row.uploadStatus || "").toUpperCase() === "YES"
+                ? "YES"
+                : episodes[idx].uploadStatus,
+            uploadedById: uploadUser ? uploadUser.id : episodes[idx].uploadedById,
+            updatedAt: nowIso,
+            lastSyncedAt: nowIso,
+          }
+        : {
+            id: `ep-gs-${Date.now()}-${sheetRowNumber}`,
+            showId: show.id,
+            sheetRowNumber: Number(sheetRowNumber),
+            epNo,
+            taskId,
+            remarks:
+              String(row.uploadStatus || "").toUpperCase() === "YES"
+                ? "COMPLETED"
+                : edit1User
+                ? "IN_PROGRESS"
+                : "UNASSIGNED",
+            rawVideoUrl: row.rawVideoUrl || "",
+            scriptUrl: row.scriptUrl || "",
+            initialQcBy: row.initialQcBy || "",
+            initialQcStatus: row.initialQcStatus || "Pending",
+            edit1EditorId: edit1User?.id || null,
+            edit1Status: mapStatus(row.edit1Status),
+            edit1Link: row.edit1Link || "",
+            edit1LinkColor: row.edit1LinkColor || "NONE",
+            qc1By: row.qc1By || "",
+            rev1EditorId: rev1User?.id || null,
+            rev1Status: rev1User ? "ASSIGNED" : "NONE",
+            rev1Link: row.rev1Link || "",
+            rev1LinkColor: row.rev1LinkColor || "NONE",
+            rev2InputLink: row.rev2InputLink || "",
+            qc2By: row.qc2By || "",
+            rev2EditorId: rev2User?.id || null,
+            rev2Status: rev2User ? "ASSIGNED" : "NONE",
+            rev2Link: row.rev2Link || "",
+            rev2LinkColor: "NONE",
+            uploadStatus:
+              String(row.uploadStatus || "").toUpperCase() === "YES"
+                ? "YES"
+                : "PENDING",
+            uploadedById: uploadUser?.id || null,
+            assignedAt: edit1User ? nowIso : undefined,
+            updatedAt: nowIso,
+            lastSyncedAt: nowIso,
+          };
+
+    if (idx >= 0) episodes[idx] = updatedEpisode;
+    else episodes.push(updatedEpisode);
+
+    // Notify tagged editor if Col H (8) or Col L (12) was edited
+    if (Number(editedColumn) === 8 && edit1User) {
+      notifications.unshift({
+        id: `n-gs-${Date.now()}`,
+        userId: edit1User.id,
+        episodeId: updatedEpisode.id,
+        type: "assigned",
+        title: `Tagged in Google Sheet — EP ${epNo}`,
+        message: `You (${edit1User.editorId}) were assigned 1st Edit on ${show.tabName} Row #${sheetRowNumber}.`,
+        read: false,
+        createdAt: nowIso,
+      });
+    } else if (Number(editedColumn) === 12 && rev1User) {
+      notifications.unshift({
+        id: `n-gs-${Date.now()}`,
+        userId: rev1User.id,
+        episodeId: updatedEpisode.id,
+        type: "assigned",
+        title: `Revision Tagged in Sheet — EP ${epNo}`,
+        message: `You (${rev1User.editorId}) were assigned Rev 1 on ${show.tabName} Row #${sheetRowNumber}.`,
+        read: false,
+        createdAt: nowIso,
+      });
+    }
+
+    // Save back to Supabase workspace_sync -> triggers live Realtime broadcast!
+    await sb.from("workspace_sync").upsert({
+      id: "apex-main",
+      state: {
+        ...state,
+        _sender: "sheet-webhook",
+        shows,
+        episodes,
+        notifications,
+      },
+      updated_at: nowIso,
+    });
 
     return NextResponse.json({
       ok: true,
-      syncedAt: new Date().toISOString(),
-      tabName,
+      syncedAt: nowIso,
+      tabName: show.tabName,
       sheetRowNumber,
-      editedColumn,
-      detectedEditors: {
-        edit1: normalizedEdit1 || null,
-        rev1: normalizedRev1 || null,
-      },
+      epNo,
       bandwidthWarning: null,
     });
   } catch (err) {
@@ -53,21 +261,21 @@ export async function POST(req: NextRequest) {
 /**
  * PUT /api/sync/sheet-webhook
  * Pushes an App -> Sheet update to the configured Google Apps Script Web App URL
- * (if GOOGLE_APPS_SCRIPT_WEBHOOK_URL is set in .env).
+ * (requires GOOGLE_APPS_SCRIPT_WEBHOOK_URL in Vercel env).
  */
 export async function PUT(req: NextRequest) {
   try {
     const body = await req.json();
     const appsScriptUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
     const secret =
-      process.env.SHEET_WEBHOOK_SECRET || "apex-sync-secret-change-me";
+      process.env.SHEET_WEBHOOK_SECRET || "apex-pocket-sync-2026-secure-key";
 
     if (!appsScriptUrl || appsScriptUrl.includes("your-deployment-id")) {
       return NextResponse.json({
         ok: true,
-        mode: "demo-local",
+        mode: "supabase-only",
         message:
-          "Saved locally. Configure GOOGLE_APPS_SCRIPT_WEBHOOK_URL in .env to push live to Google Sheets.",
+          "Saved to Supabase Realtime. Add GOOGLE_APPS_SCRIPT_WEBHOOK_URL on Vercel to also push edits back into Google Sheets.",
       });
     }
 
