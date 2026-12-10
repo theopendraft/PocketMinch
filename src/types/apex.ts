@@ -37,12 +37,15 @@ export type LinkColor = "NONE" | "RED" | "GREEN";
 export type UploadStatus = "PENDING" | "YES";
 export type PipelineStage = "qc" | "edit1" | "rev1" | "rev2" | "upload";
 
+export type ShowPriority = "HIGH" | "MEDIUM" | "LOW";
+
 export interface ShowTab {
   id: string;
   brandName: string;
   tabName: string;
   targetEpisodes: number;
   ownerBmId: string;
+  priority?: ShowPriority;
 }
 
 export interface EpisodeTask {
@@ -160,10 +163,12 @@ export interface EodSubmission {
   editorId: string;
   editorName: string;
   editorTag: string;
+  submitterRole?: UserRole;
   logDate: string;
   edit1Completed: number;
   revCompleted: number;
   qcCompleted: number;
+  bmQcReviewed?: number;
   flaggedCount: number;
   weightedPoints: number;
   notes: string;

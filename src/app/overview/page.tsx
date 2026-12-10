@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   Flag,
   Hand,
+  X,
 } from "lucide-react";
 
 const PRESENCE_RANK: Record<string, number> = {
@@ -23,6 +24,7 @@ const PRESENCE_RANK: Record<string, number> = {
 export default function OverviewPage() {
   const {
     currentUser,
+    shows,
     authorizedShows,
     episodes,
     bandwidths,
@@ -30,6 +32,7 @@ export default function OverviewPage() {
     fulfillTaskRequest,
   } = useApexStore();
   const [requestToast, setRequestToast] = useState<string>("");
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const pendingRequests = taskRequests.filter((r) => r.status === "pending");
   const [sortMode, setSortMode] = useState<"AVAILABLE" | "LOAD" | "NAME">(
     "AVAILABLE"
@@ -167,11 +170,12 @@ export default function OverviewPage() {
                   : avatarC - (pct / 100) * avatarC;
 
               return (
-                <Link
+                <button
                   key={b.editor.id}
-                  href="/team-mis"
-                  className="group flex shrink-0 flex-col items-center gap-1.5"
-                  title={`${b.editor.name} (${b.editor.role.toUpperCase()}) • ${b.totalDailyLoad.toFixed(1)}/${b.capacity.toFixed(1)} • ${b.editor.presenceStatus}`}
+                  type="button"
+                  onClick={() => setSelectedMemberId(b.editor.id)}
+                  className="group flex shrink-0 flex-col items-center gap-1.5 text-center"
+                  title={`Click to view ${b.editor.name}'s tasks • ${b.totalDailyLoad.toFixed(1)}/${b.capacity.toFixed(1)} • ${b.editor.presenceStatus}`}
                 >
                   {/* Circular Bandwidth Progress Stroke Ring */}
                   <div className="relative flex h-14 w-14 items-center justify-center transition group-hover:scale-105">
@@ -234,7 +238,7 @@ export default function OverviewPage() {
                         : `${b.totalDailyLoad.toFixed(1)} QC`}
                     </span>
                   </div>
-                </Link>
+                </button>
               );
             })}
           </div>
@@ -493,6 +497,294 @@ export default function OverviewPage() {
           )}
         </div>
       </div>
+
+      {/* Member Live Task Status Popup Modal */}
+      {selectedMemberId && (() => {
+        const bw = bandwidths.find((b) => b.editor.id === selectedMemberId);
+        if (!bw) return null;
+        const member = bw.editor;
+        const memberNameLower = member.name.trim().toLowerCase();
+
+        const memberTasks: Array<{
+          key: string;
+          showName: string;
+          epNo: string;
+          taskId: string;
+          stage: string;
+          weight: number;
+          bucket: "ALLOTTED" | "ONGOING" | "PAUSED_FLAG" | "COMPLETED";
+          statusLabel: string;
+        }> = [];
+
+        for (const ep of episodes) {
+          const showName =
+            shows.find((s) => s.id === ep.showId)?.tabName || "Show";
+
+          if (ep.edit1EditorId === member.id) {
+            const bucket =
+              ep.edit1Status === "DONE"
+                ? "COMPLETED"
+                : ep.edit1Status === "IN_PROGRESS"
+                ? "ONGOING"
+                : ep.edit1Status === "PAUSED" || ep.edit1Status === "FLAG"
+                ? "PAUSED_FLAG"
+                : "ALLOTTED";
+            memberTasks.push({
+              key: `${ep.id}-e1`,
+              showName,
+              epNo: ep.epNo,
+              taskId: ep.taskId,
+              stage: "1st Edit",
+              weight: 0.5,
+              bucket,
+              statusLabel: ep.edit1Status,
+            });
+          }
+
+          if (
+            ep.qcEditorId === member.id ||
+            (ep.initialQcBy &&
+              ep.initialQcBy.trim().toLowerCase() === memberNameLower)
+          ) {
+            const done =
+              ep.initialQcStatus === "Qc done" || ep.edit1Status === "DONE";
+            const bucket = done
+              ? "COMPLETED"
+              : ep.initialQcStatus === "IN_PROGRESS"
+              ? "ONGOING"
+              : ep.initialQcStatus === "PAUSED" || ep.initialQcStatus === "FLAG"
+              ? "PAUSED_FLAG"
+              : "ALLOTTED";
+            memberTasks.push({
+              key: `${ep.id}-qc`,
+              showName,
+              epNo: ep.epNo,
+              taskId: ep.taskId,
+              stage: "Initial QC",
+              weight: 0.5,
+              bucket,
+              statusLabel: done ? "DONE" : ep.initialQcStatus || "ASSIGNED",
+            });
+          }
+
+          if (
+            ep.qc1By &&
+            ep.qc1By.trim().toLowerCase() === memberNameLower &&
+            (ep.edit1LinkColor === "GREEN" || ep.edit1LinkColor === "RED")
+          ) {
+            memberTasks.push({
+              key: `${ep.id}-bmqc`,
+              showName,
+              epNo: ep.epNo,
+              taskId: ep.taskId,
+              stage: "Final QC",
+              weight: 0.5,
+              bucket: "COMPLETED",
+              statusLabel:
+                ep.edit1LinkColor === "GREEN" ? "APPROVED" : "RED REMARK",
+            });
+          }
+
+          if (ep.rev1EditorId === member.id) {
+            const bucket =
+              ep.rev1Status === "DONE"
+                ? "COMPLETED"
+                : ep.rev1Status === "IN_PROGRESS"
+                ? "ONGOING"
+                : ep.rev1Status === "PAUSED" || ep.rev1Status === "FLAG"
+                ? "PAUSED_FLAG"
+                : "ALLOTTED";
+            memberTasks.push({
+              key: `${ep.id}-r1`,
+              showName,
+              epNo: ep.epNo,
+              taskId: ep.taskId,
+              stage: "Revision 1",
+              weight: 0.5,
+              bucket,
+              statusLabel: ep.rev1Status,
+            });
+          }
+        }
+
+        const allottedCount = memberTasks.filter(
+          (t) => t.bucket === "ALLOTTED"
+        ).length;
+        const ongoingCount = memberTasks.filter(
+          (t) => t.bucket === "ONGOING"
+        ).length;
+        const pausedFlagCount = memberTasks.filter(
+          (t) => t.bucket === "PAUSED_FLAG"
+        ).length;
+        const completedCount = memberTasks.filter(
+          (t) => t.bucket === "COMPLETED"
+        ).length;
+
+        // Show active tasks first, then completed
+        const ordered = [
+          ...memberTasks.filter((t) => t.bucket === "ONGOING"),
+          ...memberTasks.filter((t) => t.bucket === "ALLOTTED"),
+          ...memberTasks.filter((t) => t.bucket === "PAUSED_FLAG"),
+          ...memberTasks.filter((t) => t.bucket === "COMPLETED"),
+        ];
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs"
+            onClick={() => setSelectedMemberId(null)}
+          >
+            <div
+              className="flex max-h-[82vh] w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[#EEF2FF] text-xs font-bold text-[#5B5FC7]">
+                    {getInitials(member.name)}
+                    <span
+                      className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${getPresenceDot(
+                        member.presenceStatus
+                      )}`}
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {member.name}
+                      </h3>
+                      {member.seniority === "Junior" && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                          Jr
+                        </span>
+                      )}
+                      {member.role === "bm" && (
+                        <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700">
+                          BM
+                        </span>
+                      )}
+                      <span className="font-mono text-[11px] text-slate-400">
+                        {member.editorId}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Status:{" "}
+                      <span className="font-semibold capitalize text-slate-700">
+                        {member.presenceStatus}
+                      </span>{" "}
+                      · Output:{" "}
+                      <span className="font-mono font-bold text-[#5B5FC7]">
+                        {bw.totalDailyLoad.toFixed(1)}
+                        {bw.capacity > 0 ? `/${bw.capacity.toFixed(1)}` : " pts"}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMemberId(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* 4 Status Summary Counters */}
+              <div className="grid grid-cols-4 gap-2 border-b border-slate-100 bg-[#F8F9FC] px-5 py-3 text-center">
+                <div className="rounded-xl border border-amber-200/70 bg-amber-50/70 py-2">
+                  <p className="text-base font-bold text-amber-700">
+                    {allottedCount}
+                  </p>
+                  <p className="text-[10px] font-medium text-amber-700">
+                    Allotted
+                  </p>
+                </div>
+                <div className="rounded-xl border border-sky-200/70 bg-sky-50/70 py-2">
+                  <p className="text-base font-bold text-sky-700">
+                    {ongoingCount}
+                  </p>
+                  <p className="text-[10px] font-medium text-sky-700">
+                    Ongoing
+                  </p>
+                </div>
+                <div className="rounded-xl border border-rose-200/70 bg-rose-50/70 py-2">
+                  <p className="text-base font-bold text-rose-600">
+                    {pausedFlagCount}
+                  </p>
+                  <p className="text-[10px] font-medium text-rose-600">
+                    Paused/Flag
+                  </p>
+                </div>
+                <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/70 py-2">
+                  <p className="text-base font-bold text-emerald-700">
+                    {completedCount}
+                  </p>
+                  <p className="text-[10px] font-medium text-emerald-700">
+                    Completed
+                  </p>
+                </div>
+              </div>
+
+              {/* Scrollable Task List */}
+              <div className="flex-1 overflow-y-auto px-5 py-3">
+                {ordered.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-slate-400">
+                    No tasks allotted to {member.name} yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {ordered.slice(0, 30).map((t) => (
+                      <div
+                        key={t.key}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-[#F8F9FC] px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900">
+                            {t.showName} — EP {t.epNo}
+                          </p>
+                          <p className="text-[10px] text-slate-500">
+                            {t.stage} ({t.weight} pts) · #{t.taskId}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            t.bucket === "COMPLETED"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : t.bucket === "ONGOING"
+                              ? "bg-sky-100 text-sky-700"
+                              : t.bucket === "PAUSED_FLAG"
+                              ? "bg-rose-100 text-rose-700"
+                              : "bg-amber-100 text-amber-700"
+                          }`}
+                        >
+                          {t.statusLabel}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMemberId(null)}
+                  className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+                <Link
+                  href="/team-mis"
+                  className="flex items-center gap-1 rounded-xl bg-[#5B5FC7] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4B4FB5]"
+                >
+                  Full History in Team MIS <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </AppShell>
   );
 }

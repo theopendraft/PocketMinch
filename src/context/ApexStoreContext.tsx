@@ -10,6 +10,7 @@ import {
   EpisodeTask,
   PipelineStage,
   PresenceStatus,
+  ShowPriority,
   ShowTab,
   TaskEvent,
   TaskRequest,
@@ -69,7 +70,13 @@ interface ApexStoreContextValue {
   updateUser: (userId: string, patch: Partial<UserProfile>) => void;
 
   // Show & Sheet Management (BM & Admin)
-  addShowTab: (tabName: string, brandName: string, targetEpisodes: number) => ShowTab | null;
+  addShowTab: (
+    tabName: string,
+    brandName: string,
+    targetEpisodes: number,
+    priority?: ShowPriority
+  ) => ShowTab | null;
+  updateShowPriority: (showId: string, priority: ShowPriority) => void;
   bulkAddEpisodes: (
     showId: string,
     rows: Array<{
@@ -490,7 +497,12 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, ...patch } : u)));
   };
 
-  const addShowTab = (tabName: string, brandName: string, targetEpisodes: number) => {
+  const addShowTab = (
+    tabName: string,
+    brandName: string,
+    targetEpisodes: number,
+    priority: ShowPriority = "MEDIUM"
+  ) => {
     if (!currentUser || currentUser.role === "editor") return null;
     const newShow: ShowTab = {
       id: `show-${Date.now()}`,
@@ -498,6 +510,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       brandName: brandName.trim() || "Pocket — Apex Internal 2",
       targetEpisodes: targetEpisodes || 20,
       ownerBmId: currentUser.id,
+      priority,
     };
     setShows((prev) => [...prev, newShow]);
     if (currentUser.role === "bm") {
@@ -510,6 +523,13 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       );
     }
     return newShow;
+  };
+
+  const updateShowPriority = (showId: string, priority: ShowPriority) => {
+    if (!currentUser || currentUser.role === "editor") return;
+    setShows((prev) =>
+      prev.map((s) => (s.id === showId ? { ...s, priority } : s))
+    );
   };
 
   const bulkAddEpisodes: ApexStoreContextValue["bulkAddEpisodes"] = (showId, rows) => {
@@ -717,7 +737,12 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     const show = shows.find((s) => s.id === ep.showId);
     if (!show) return;
 
-    const patch: Partial<EpisodeTask> = {};
+    const nowIso = new Date().toISOString();
+    const todayDateStr = nowIso.slice(0, 10);
+    const patch: Partial<EpisodeTask> = {
+      reviewedAt: nowIso,
+      completedDate: todayDateStr,
+    };
     if (stage === "edit1") {
       patch.qc1By = currentUser.name;
       if (decision === "APPROVE") {
@@ -844,7 +869,15 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
           ? "Qc done"
           : status === "IN_PROGRESS"
           ? "IN_PROGRESS"
+          : status === "PAUSED"
+          ? "PAUSED"
+          : status === "FLAG"
+          ? "FLAG"
           : "Pending";
+      if (status === "FLAG") {
+        patch.edit1FlagReason = flagReason || "Flagged during QC";
+        patch.remarks = "FLAGGED";
+      }
       if (status === "DONE") patch.completedDate = todayDateStr;
     } else if (stage === "edit1") {
       patch.edit1Status = status;
@@ -928,56 +961,82 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
 
   const submitEod = (notes: string) => {
     if (!currentUser) return;
+    const myNameLower = currentUser.name.trim().toLowerCase();
+
     const edit1Completed = episodes.filter(
       (e) => e.edit1EditorId === currentUser.id && e.edit1Status === "DONE"
     ).length;
+
     const revCompleted = episodes.filter(
       (e) =>
         (e.rev1EditorId === currentUser.id && e.rev1Status === "DONE") ||
         (e.rev2EditorId === currentUser.id && e.rev2Status === "DONE")
     ).length;
-    const qcCompleted = episodes.filter(
+
+    // Initial QC done by this user (counts 0.5 even if they also did 1st edit -> 0.5 + 0.5 = 1.0!)
+    const initialQcDone = episodes.filter(
       (e) =>
-        e.qcEditorId === currentUser.id &&
-        e.edit1EditorId !== currentUser.id &&
-        e.initialQcStatus === "Qc done"
+        (e.qcEditorId === currentUser.id ||
+          (e.initialQcBy && e.initialQcBy.trim().toLowerCase() === myNameLower)) &&
+        (e.initialQcStatus === "Qc done" || e.edit1Status === "DONE")
     ).length;
+
+    // Final BM QC reviews done by this user (0.5 each)
+    const bmQcReviewed = episodes.filter(
+      (e) =>
+        (e.qc1By &&
+          e.qc1By.trim().toLowerCase() === myNameLower &&
+          (e.edit1LinkColor === "GREEN" || e.edit1LinkColor === "RED")) ||
+        (e.qc2By &&
+          e.qc2By.trim().toLowerCase() === myNameLower &&
+          (e.rev1LinkColor === "GREEN" || e.rev1LinkColor === "RED"))
+    ).length;
+
+    const qcCompleted = initialQcDone + bmQcReviewed;
+
     const flaggedCount = episodes.filter(
       (e) =>
         (e.edit1EditorId === currentUser.id && e.edit1Status === "FLAG") ||
-        (e.rev1EditorId === currentUser.id && e.rev1Status === "FLAG")
+        (e.rev1EditorId === currentUser.id && e.rev1Status === "FLAG") ||
+        (e.qcEditorId === currentUser.id && e.initialQcStatus === "FLAG")
     ).length;
+
+    const weightedPoints = Number(
+      (edit1Completed * 0.5 + revCompleted * 0.5 + qcCompleted * 0.5).toFixed(1)
+    );
 
     const entry: EodSubmission = {
       id: `eod-${Date.now()}`,
       editorId: currentUser.id,
       editorName: currentUser.name,
       editorTag: currentUser.editorId,
+      submitterRole: currentUser.role,
       logDate: new Date().toISOString().slice(0, 10),
       edit1Completed,
       revCompleted,
       qcCompleted,
+      bmQcReviewed,
       flaggedCount,
-      weightedPoints: Number(
-        (edit1Completed * 1.0 + revCompleted * 0.5 + qcCompleted * 0.5).toFixed(1)
-      ),
+      weightedPoints,
       notes,
       submittedAt: new Date().toISOString(),
     };
 
     setEodSubmissions((prev) => [
       entry,
-      ...prev.filter((x) => x.editorId !== currentUser.id),
+      ...prev.filter(
+        (x) => !(x.editorId === currentUser.id && x.logDate === entry.logDate)
+      ),
     ]);
 
     users
-      .filter((u) => u.role === "bm" || u.role === "admin")
+      .filter((u) => (u.role === "bm" || u.role === "admin") && u.id !== currentUser.id)
       .forEach((mgr) =>
         pushNotification(
           mgr.id,
           "eod",
           `EOD Submitted — ${currentUser.name} (${currentUser.editorId})`,
-          `${edit1Completed} Edits, ${revCompleted} Revisions, ${qcCompleted} QCs (${entry.weightedPoints} pts).`
+          `${edit1Completed} Edits, ${qcCompleted} QCs, ${revCompleted} Revisions (${entry.weightedPoints} pts).`
         )
       );
   };
@@ -1188,6 +1247,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         addUser,
         updateUser,
         addShowTab,
+        updateShowPriority,
         bulkAddEpisodes,
         assignEditor,
         bulkAssignEditor,

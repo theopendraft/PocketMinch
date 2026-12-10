@@ -1,4 +1,4 @@
-import { EditorBandwidth, EpisodeTask } from "@/types/apex";
+import { EditorBandwidth, EpisodeTask, ShowPriority, ShowTab } from "@/types/apex";
 import { WEIGHT_EDIT1 } from "@/lib/bandwidth";
 
 /**
@@ -94,25 +94,36 @@ export function computeStudioTat(episodes: EpisodeTask[]): {
 
 export interface AutoAssignProposal {
   episodeId: string;
+  showId: string;
+  showName: string;
+  showPriority: ShowPriority;
   epNo: string;
   taskId: string;
   editorId: string;
   editorName: string;
   editorTag: string;
+  editorSeniority?: "Senior" | "Junior";
   loadBefore: number;
   loadAfter: number;
   capacity: number;
 }
 
+const PRIORITY_RANK: Record<ShowPriority, number> = {
+  HIGH: 0,
+  MEDIUM: 1,
+  LOW: 2,
+};
+
 /**
  * Smart Auto-Assign Planner:
- * Balances unassigned episodes evenly across Available editors who have open
- * daily capacity (`remainingLoad >= 1.0`), always picking the editor with the
- * highest remaining capacity next.
+ * Sorts unassigned episodes by Show Priority (HIGH -> MEDIUM -> LOW) first,
+ * then balances across Available editors with open daily capacity, always
+ * picking the editor with the highest remaining capacity next.
  */
 export function planSmartAutoAssign(
   unassignedEpisodes: EpisodeTask[],
-  bandwidths: EditorBandwidth[]
+  bandwidths: EditorBandwidth[],
+  shows: ShowTab[] = []
 ): AutoAssignProposal[] {
   const pool = bandwidths
     .filter(
@@ -130,10 +141,22 @@ export function planSmartAutoAssign(
 
   if (pool.length === 0) return [];
 
+  const showMap = new Map(shows.map((s) => [s.id, s]));
+
+  // Prioritize HIGH -> MEDIUM -> LOW shows, then sheet row order
+  const prioritizedEpisodes = [...unassignedEpisodes].sort((a, b) => {
+    const pA: ShowPriority = showMap.get(a.showId)?.priority || "MEDIUM";
+    const pB: ShowPriority = showMap.get(b.showId)?.priority || "MEDIUM";
+    if (PRIORITY_RANK[pA] !== PRIORITY_RANK[pB]) {
+      return PRIORITY_RANK[pA] - PRIORITY_RANK[pB];
+    }
+    return a.sheetRowNumber - b.sheetRowNumber;
+  });
+
   const proposals: AutoAssignProposal[] = [];
 
-  for (const ep of unassignedEpisodes) {
-    // Pick available editor with most remaining capacity (and lowest utilization)
+  for (const ep of prioritizedEpisodes) {
+    // Pick available editor with most remaining capacity
     const eligible = pool
       .filter((p) => p.capacity - p.used >= WEIGHT_EDIT1)
       .sort((a, b) => b.capacity - b.used - (a.capacity - a.used));
@@ -145,13 +168,19 @@ export function planSmartAutoAssign(
     const after = Number((chosen.used + WEIGHT_EDIT1).toFixed(1));
     chosen.used = after;
 
+    const show = showMap.get(ep.showId);
+
     proposals.push({
       episodeId: ep.id,
+      showId: ep.showId,
+      showName: show?.tabName || "Show",
+      showPriority: show?.priority || "MEDIUM",
       epNo: ep.epNo,
       taskId: ep.taskId,
       editorId: chosen.editor.id,
       editorName: chosen.editor.name,
       editorTag: chosen.editor.editorId,
+      editorSeniority: chosen.editor.seniority,
       loadBefore: before,
       loadAfter: after,
       capacity: chosen.capacity,

@@ -14,7 +14,7 @@ import {
   getAgingBadge,
   planSmartAutoAssign,
 } from "@/lib/tat";
-import { EditorBandwidth, EpisodeTask, StageStatus } from "@/types/apex";
+import { EditorBandwidth, EpisodeTask, ShowPriority, StageStatus } from "@/types/apex";
 import {
   AlertTriangle,
   Check,
@@ -31,6 +31,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Upload,
   Users,
   Wand2,
   X,
@@ -138,6 +139,7 @@ export default function ProductionSheetPage() {
     bandwidths,
     addBrand,
     addShowTab,
+    updateShowPriority,
     bulkAddEpisodes,
     assignEditor,
     bulkAssignEditor,
@@ -270,6 +272,12 @@ export default function ProductionSheetPage() {
   const [newShowModalOpen, setNewShowModalOpen] = useState(false);
   const [newShowName, setNewShowName] = useState("");
   const [newShowTarget, setNewShowTarget] = useState("30");
+  const [newShowPriority, setNewShowPriority] = useState<ShowPriority>("HIGH");
+  const [newShowStartEp, setNewShowStartEp] = useState("1");
+  const [newShowCsvText, setNewShowCsvText] = useState("");
+  const [autoAssignScope, setAutoAssignScope] = useState<"ACTIVE" | "ALL_PRIORITY">(
+    "ALL_PRIORITY"
+  );
   const [pendingOverride, setPendingOverride] = useState<PendingOverride | null>(
     null
   );
@@ -302,12 +310,19 @@ export default function ProductionSheetPage() {
     }
   }, [brandShows, activeShowId]);
 
+  const computeAutoAssign = (scope: "ACTIVE" | "ALL_PRIORITY") => {
+    const authIds = new Set(authorizedShows.map((s) => s.id));
+    const unassigned = episodes.filter((e) => {
+      if (e.edit1EditorId) return false;
+      return scope === "ACTIVE"
+        ? e.showId === activeShowId
+        : authIds.has(e.showId);
+    });
+    return planSmartAutoAssign(unassigned, bandwidths, authorizedShows);
+  };
+
   const handleOpenAutoAssign = () => {
-    const unassigned = episodes.filter(
-      (e) => e.showId === activeShowId && !e.edit1EditorId
-    );
-    const plan = planSmartAutoAssign(unassigned, bandwidths);
-    setAutoAssignProposals(plan);
+    setAutoAssignProposals(computeAutoAssign(autoAssignScope));
   };
 
   const handleConfirmAutoAssign = () => {
@@ -469,18 +484,68 @@ export default function ProductionSheetPage() {
     setGenModalOpen(false);
   };
 
+  const parseRowsFromText = (raw: string) => {
+    const lines = raw
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const parsed: Array<{
+      epNo: string;
+      taskId: string;
+      rawVideoUrl?: string;
+      scriptUrl?: string;
+      edit1EditorTag?: string;
+    }> = [];
+    for (const line of lines) {
+      const cols = line.includes("\t")
+        ? line.split("\t").map((c) => c.trim().replace(/^"|"$/g, ""))
+        : line.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+      if (!cols[0] || cols[0].toLowerCase().includes("ep no")) continue;
+      parsed.push({
+        epNo: cols[0],
+        taskId: cols[1] || String(115800 + parsed.length),
+        rawVideoUrl: cols[2] || undefined,
+        scriptUrl: cols[3] || undefined,
+        edit1EditorTag: cols[4] || undefined,
+      });
+    }
+    return parsed;
+  };
+
   const handleCreateShow = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newShowName.trim()) return;
+    const count = Math.max(1, parseInt(newShowTarget, 10) || 20);
     const created = addShowTab(
       newShowName.trim(),
       activeBrand === "ALL"
         ? brands[0] || "Pocket — Apex Internal 2"
         : activeBrand,
-      parseInt(newShowTarget, 10) || 30
+      count,
+      newShowPriority
     );
-    if (created) setActiveShowId(created.id);
+    if (created) {
+      setActiveShowId(created.id);
+      const csvRows = newShowCsvText.trim()
+        ? parseRowsFromText(newShowCsvText)
+        : [];
+      if (csvRows.length > 0) {
+        bulkAddEpisodes(created.id, csvRows);
+      } else {
+        const start = parseInt(newShowStartEp, 10) || 1;
+        const baseTask = 120000 + Math.floor(Math.random() * 9000);
+        const generated = Array.from(
+          { length: Math.min(count, 100) },
+          (_, i) => ({
+            epNo: String(start + i),
+            taskId: String(baseTask + i),
+          })
+        );
+        bulkAddEpisodes(created.id, generated);
+      }
+    }
     setNewShowName("");
+    setNewShowCsvText("");
     setNewShowModalOpen(false);
   };
 
@@ -636,41 +701,82 @@ export default function ProductionSheetPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Active Show Priority Pill */}
+          {(() => {
+            const activeShow = authorizedShows.find((s) => s.id === activeShowId);
+            if (!activeShow) return null;
+            const prio: ShowPriority = activeShow.priority || "MEDIUM";
+            return (
+              <select
+                value={prio}
+                onChange={(e) =>
+                  updateShowPriority(activeShow.id, e.target.value as ShowPriority)
+                }
+                title="Set Show Priority for Smart Auto-Assign"
+                className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold focus:outline-none ${
+                  prio === "HIGH"
+                    ? "border-rose-200 bg-rose-50 text-rose-700"
+                    : prio === "LOW"
+                    ? "border-slate-200 bg-slate-50 text-slate-600"
+                    : "border-amber-200 bg-amber-50 text-amber-700"
+                }`}
+              >
+                <option value="HIGH">Priority: High</option>
+                <option value="MEDIUM">Priority: Medium</option>
+                <option value="LOW">Priority: Low</option>
+              </select>
+            );
+          })()}
+
+          <button
+            type="button"
+            onClick={() => setNewShowModalOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl bg-[#5B5FC7] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#4B4FB5]"
+            title="Create a new Show + Episodes or upload CSV in 2 clicks"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Show
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenAutoAssign}
+            className="flex items-center gap-1.5 rounded-xl border border-[#5B5FC7]/30 bg-[#EEF2FF] px-3 py-1.5 text-xs font-semibold text-[#5B5FC7] hover:bg-[#E0E7FF]"
+            title="Distribute unassigned rows by Show Priority across Available editors"
+          >
+            <Wand2 className="h-3.5 w-3.5" />
+            Smart Assign
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPasteModalOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            title="Paste from Google Sheets / Excel or upload a CSV file"
+          >
+            <Upload className="h-3.5 w-3.5 text-emerald-600" />
+            Import / Paste
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setGenModalOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#5B5FC7]" />
+            + Episodes
+          </button>
+
           <button
             type="button"
             onClick={handleExportActiveCsv}
             className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             title="Download active show tab as CSV for Excel / Google Sheets"
           >
-            <Download className="h-3.5 w-3.5 text-[#5B5FC7]" />
+            <Download className="h-3.5 w-3.5 text-slate-500" />
             Export CSV
           </button>
-          <button
-            type="button"
-            onClick={handlePullFromGoogleSheet}
-            disabled={pullingSheet}
-            className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
-            title="Safely merge new rows from linked Google Sheet without overwriting app edits"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${pullingSheet ? "animate-spin" : ""}`}
-            />
-            {pullingSheet ? "Syncing..." : "Merge Sheet"}
-          </button>
-          {pullStatusMsg && (
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
-              {pullStatusMsg}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={handleOpenAutoAssign}
-            className="flex items-center gap-1.5 rounded-xl border border-[#5B5FC7]/30 bg-[#EEF2FF] px-3 py-1.5 text-xs font-semibold text-[#5B5FC7] hover:bg-[#E0E7FF]"
-            title="Fairly distribute unassigned rows across Available editors with open capacity"
-          >
-            <Wand2 className="h-3.5 w-3.5" />
-            Smart Auto-Assign
-          </button>
+
           <button
             type="button"
             onClick={handleCopyDeliveryLinks}
@@ -680,31 +786,33 @@ export default function ProductionSheetPage() {
             {copiedDelivery ? (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-600" />
-                Copied Links!
+                Copied!
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5 text-slate-500" />
-                Copy Delivery
+                Delivery
               </>
             )}
           </button>
+
           <button
             type="button"
-            onClick={() => setPasteModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            onClick={handlePullFromGoogleSheet}
+            disabled={pullingSheet}
+            className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            title="Optional: Safely merge new rows from linked Google Sheet"
           >
-            <ClipboardPaste className="h-3.5 w-3.5 text-emerald-600" />
-            Bulk Paste
+            <RefreshCw
+              className={`h-3 w-3 ${pullingSheet ? "animate-spin" : ""}`}
+            />
+            {pullingSheet ? "Syncing..." : "Merge"}
           </button>
-          <button
-            type="button"
-            onClick={() => setGenModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-[#5B5FC7] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#4B4FB5]"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Bulk Add Episodes
-          </button>
+          {pullStatusMsg && (
+            <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+              {pullStatusMsg}
+            </span>
+          )}
         </div>
       </div>
 
@@ -1359,7 +1467,17 @@ export default function ProductionSheetPage() {
                     : "text-slate-600 hover:bg-slate-200/60"
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      show.priority === "HIGH"
+                        ? "bg-rose-500"
+                        : show.priority === "LOW"
+                        ? "bg-slate-300"
+                        : "bg-amber-400"
+                    }`}
+                    title={`Priority: ${show.priority || "MEDIUM"}`}
+                  />
                   <span>{show.tabName}</span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
                     {uploadedCount}/{count}
@@ -1394,11 +1512,36 @@ export default function ProductionSheetPage() {
               </button>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Paste tab- or comma-separated rows:{" "}
+              Upload a <strong>.CSV file</strong> exported from Google Sheets / Excel, OR paste rows below:{" "}
               <code className="rounded bg-[#EEF2FF] px-1.5 py-0.5 text-[#5B5FC7]">
-                EP NO, Task Id, Raw URL, Script URL, Editor Name/ID
+                EP NO, Task Id, Raw URL, Script URL, Editor
               </code>
             </p>
+            <div className="mt-3 flex items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-[#5B5FC7]/50 bg-[#EEF2FF]/60 px-3 py-1.5 text-xs font-semibold text-[#5B5FC7] hover:bg-[#EEF2FF]">
+                <Upload className="h-3.5 w-3.5" />
+                Choose .CSV File
+                <input
+                  type="file"
+                  accept=".csv,.tsv,.txt"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === "string") {
+                        setPasteText(reader.result);
+                      }
+                    };
+                    reader.readAsText(file);
+                  }}
+                />
+              </label>
+              <span className="text-[11px] text-slate-400">
+                No Apps Script setup needed!
+              </span>
+            </div>
             <textarea
               rows={8}
               value={pasteText}
@@ -1499,20 +1642,23 @@ export default function ProductionSheetPage() {
         </div>
       )}
 
-      {/* Modal 3: New Show Tab */}
+      {/* Modal 3: Simple 2-Click New Show + Episodes / CSV */}
       {newShowModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
           <form
             onSubmit={handleCreateShow}
-            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
           >
             <h3 className="text-sm font-bold text-slate-900">
-              Add New Show Tab
+              Create New Show (2-Click Setup)
             </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Creates the Show tab and automatically adds its episodes — no Google Apps Script needed.
+            </p>
             <div className="mt-4 space-y-3 text-xs">
               <div>
                 <label className="mb-1 block font-medium text-slate-600">
-                  Show / Tab Name
+                  Show / Project Name
                 </label>
                 <input
                   value={newShowName}
@@ -1523,22 +1669,88 @@ export default function ProductionSheetPage() {
                   autoFocus
                 />
               </div>
-              <div>
-                <label className="mb-1 block font-medium text-slate-600">
-                  Target Episodes
-                </label>
-                <input
-                  type="number"
-                  value={newShowTarget}
-                  onChange={(e) => setNewShowTarget(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-2 text-slate-900"
-                />
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-medium text-slate-600">
+                    Priority
+                  </label>
+                  <select
+                    value={newShowPriority}
+                    onChange={(e) =>
+                      setNewShowPriority(e.target.value as ShowPriority)
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-2.5 py-2 font-semibold text-slate-900"
+                  >
+                    <option value="HIGH">High</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="LOW">Low</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-slate-600">
+                    Start EP #
+                  </label>
+                  <input
+                    type="number"
+                    value={newShowStartEp}
+                    onChange={(e) => setNewShowStartEp(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-2.5 py-2 text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-slate-600">
+                    Total Episodes
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={newShowTarget}
+                    onChange={(e) => setNewShowTarget(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-2.5 py-2 text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-dashed border-slate-200 bg-[#F8F9FC] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-slate-600">
+                    Optional: Import directly from CSV
+                  </span>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5B5FC7] shadow-xs ring-1 ring-slate-200 hover:bg-[#EEF2FF]">
+                    <Upload className="h-3 w-3" />
+                    {newShowCsvText ? "CSV Loaded ✓" : "Upload .CSV"}
+                    <input
+                      type="file"
+                      accept=".csv,.tsv,.txt"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") {
+                            setNewShowCsvText(reader.result);
+                          }
+                        };
+                        reader.readAsText(file);
+                      }}
+                    />
+                  </label>
+                </div>
+                <p className="mt-1 text-[10px] text-slate-400">
+                  Leave empty to auto-generate {newShowTarget || 20} episodes starting from EP {newShowStartEp || 1}.
+                </p>
               </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setNewShowModalOpen(false)}
+                onClick={() => {
+                  setNewShowCsvText("");
+                  setNewShowModalOpen(false);
+                }}
                 className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600"
               >
                 Cancel
@@ -1547,7 +1759,7 @@ export default function ProductionSheetPage() {
                 type="submit"
                 className="rounded-xl bg-[#5B5FC7] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4B4FB5]"
               >
-                Create Tab
+                Create Show &amp; Add Rows
               </button>
             </div>
           </form>
@@ -1776,37 +1988,83 @@ export default function ProductionSheetPage() {
               </button>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Balanced across <strong>Available</strong> editors with open daily
-              bandwidth slots.
+              Balanced across <strong>Available</strong> editors by{" "}
+              <strong>Show Priority (High → Medium → Low)</strong>.
             </p>
+
+            {/* Scope Toggle: All Shows by Priority vs Active Show */}
+            <div className="mt-3 flex items-center gap-1 rounded-xl bg-[#F3F4F8] p-1 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoAssignScope("ALL_PRIORITY");
+                  setAutoAssignProposals(computeAutoAssign("ALL_PRIORITY"));
+                }}
+                className={`flex-1 rounded-lg py-1.5 transition ${
+                  autoAssignScope === "ALL_PRIORITY"
+                    ? "bg-white text-[#5B5FC7] shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                All Shows (By Priority)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoAssignScope("ACTIVE");
+                  setAutoAssignProposals(computeAutoAssign("ACTIVE"));
+                }}
+                className={`flex-1 rounded-lg py-1.5 transition ${
+                  autoAssignScope === "ACTIVE"
+                    ? "bg-white text-[#5B5FC7] shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                Active Show Only
+              </button>
+            </div>
 
             {autoAssignProposals.length === 0 ? (
               <p className="my-6 rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">
-                No eligible matches right now — either all rows in this tab are
-                assigned, or no Available editors have open capacity.
+                No eligible matches right now — either all rows are assigned, or
+                no Available editors have open capacity.
               </p>
             ) : (
               <div className="mt-4 max-h-64 space-y-2 overflow-y-auto">
                 {autoAssignProposals.map((p) => (
                   <div
                     key={p.episodeId}
-                    className="flex items-center justify-between rounded-xl border border-slate-100 bg-[#F8F9FC] px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-[#F8F9FC] px-3 py-2 text-xs"
                   >
-                    <div>
-                      <span className="font-bold text-slate-900">
-                        EP {p.epNo}
-                      </span>{" "}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                            p.showPriority === "HIGH"
+                              ? "bg-rose-100 text-rose-700"
+                              : p.showPriority === "LOW"
+                              ? "bg-slate-200 text-slate-600"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {p.showPriority}
+                        </span>
+                        <span className="truncate font-bold text-slate-900">
+                          {p.showName} · EP {p.epNo}
+                        </span>
+                      </div>
                       <span className="font-mono text-[10px] text-slate-400">
                         #{p.taskId}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <span className="font-semibold text-[#5B5FC7]">
-                        → {p.editorName} ({p.editorTag})
+                        → {p.editorName}
+                        {p.editorSeniority === "Junior" ? " · Jr" : ""}
                       </span>
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700">
-                        {p.loadBefore.toFixed(1)} → {p.loadAfter.toFixed(1)}/
-                        {p.capacity.toFixed(1)}
+                        {p.loadBefore.toFixed(1)}→{p.loadAfter.toFixed(1)}/
+                        {p.capacity.toFixed(0)}
                       </span>
                     </div>
                   </div>

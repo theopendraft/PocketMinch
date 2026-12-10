@@ -14,7 +14,7 @@ import {
 interface ActivityEntry {
   ep: EpisodeTask;
   showName: string;
-  stage: "1st Edit" | "Revision 1" | "Revision 2" | "QC Check";
+  stage: "1st Edit" | "Revision 1" | "Revision 2" | "QC Check" | "Final QC Review";
   weight: number;
   status: string;
   link: string;
@@ -75,6 +75,7 @@ export function EditorActivityExplorer({ editorId }: EditorActivityExplorerProps
 
   const allEntries = useMemo<ActivityEntry[]>(() => {
     if (!editorId) return [];
+    const targetNameLower = targetEditor?.name?.trim().toLowerCase() || "";
     const list: ActivityEntry[] = [];
 
     for (const ep of episodes) {
@@ -87,7 +88,7 @@ export function EditorActivityExplorer({ editorId }: EditorActivityExplorerProps
           ep,
           showName,
           stage: "1st Edit",
-          weight: 1.0,
+          weight: 0.5,
           status: ep.edit1Status,
           link: ep.edit1Link,
           linkColor: ep.edit1LinkColor,
@@ -118,11 +119,13 @@ export function EditorActivityExplorer({ editorId }: EditorActivityExplorerProps
           date: dateStr,
         });
       }
-      if (
-        ep.qcEditorId === editorId &&
-        ep.edit1EditorId !== editorId &&
-        ep.initialQcStatus === "Qc done"
-      ) {
+      // Initial QC (0.5 — stacks with 1st Edit 0.5 to equal 1.0 when same person!)
+      const didInitialQc =
+        (ep.qcEditorId === editorId ||
+          (targetNameLower &&
+            ep.initialQcBy?.trim().toLowerCase() === targetNameLower)) &&
+        (ep.initialQcStatus === "Qc done" || ep.edit1Status === "DONE");
+      if (didInitialQc) {
         list.push({
           ep,
           showName,
@@ -134,10 +137,43 @@ export function EditorActivityExplorer({ editorId }: EditorActivityExplorerProps
           date: dateStr,
         });
       }
+      // BM / Reviewer Final QC (0.5)
+      const didFinalQc1 =
+        Boolean(targetNameLower) &&
+        ep.qc1By?.trim().toLowerCase() === targetNameLower &&
+        (ep.edit1LinkColor === "GREEN" || ep.edit1LinkColor === "RED");
+      if (didFinalQc1) {
+        list.push({
+          ep,
+          showName,
+          stage: "Final QC Review",
+          weight: 0.5,
+          status: ep.edit1LinkColor === "GREEN" ? "APPROVED" : "REMARK",
+          link: ep.edit1Link,
+          linkColor: ep.edit1LinkColor,
+          date: (ep.reviewedAt || ep.completedDate || ep.updatedAt).slice(0, 10),
+        });
+      }
+      const didFinalQc2 =
+        Boolean(targetNameLower) &&
+        ep.qc2By?.trim().toLowerCase() === targetNameLower &&
+        (ep.rev1LinkColor === "GREEN" || ep.rev1LinkColor === "RED");
+      if (didFinalQc2) {
+        list.push({
+          ep,
+          showName,
+          stage: "Final QC Review",
+          weight: 0.5,
+          status: ep.rev1LinkColor === "GREEN" ? "APPROVED" : "REMARK",
+          link: ep.rev1Link,
+          linkColor: ep.rev1LinkColor,
+          date: (ep.reviewedAt || ep.completedDate || ep.updatedAt).slice(0, 10),
+        });
+      }
     }
 
     return list.sort((a, b) => b.date.localeCompare(a.date));
-  }, [episodes, shows, editorId]);
+  }, [episodes, shows, editorId, targetEditor]);
 
   const pointsByDate = useMemo(() => {
     const map: Record<string, { pts: number; count: number }> = {};
