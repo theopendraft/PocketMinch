@@ -32,9 +32,18 @@ export async function GET() {
 
     const res = await fetch(
       `${appsScriptUrl}?secret=${encodeURIComponent(secret)}`,
-      { method: "GET", redirect: "follow" }
+      { method: "GET", redirect: "follow", cache: "no-store" }
     );
-    const payload = await res.json();
+    const rawText = await res.text();
+    let payload: Record<string, unknown>;
+    try {
+      payload = JSON.parse(rawText);
+    } catch {
+      const hint = rawText.includes("doGet")
+        ? "Apps Script is still on Version 1 (missing doGet). Paste the updated apps-script-sync.gs into Code.gs, save, and click Deploy -> Manage deployments -> Edit -> New version -> Deploy."
+        : "Google Apps Script returned HTML instead of JSON. Ensure Web App access is set to 'Anyone' and redeploy a New version.";
+      return NextResponse.json({ error: hint }, { status: 400 });
+    }
 
     if (!payload.ok || !Array.isArray(payload.tabs)) {
       return NextResponse.json(
@@ -81,7 +90,7 @@ export async function GET() {
     };
 
     const nowIso = new Date().toISOString();
-    const brandName = payload.spreadsheetName || "PocketMinch";
+    const brandName = String(payload.spreadsheetName || "PocketMinch");
     const shows: ShowTab[] = [];
     const episodes: EpisodeTask[] = [];
     const defaultBmId = users.find((u) => u.role === "bm")?.id || "u-bm";
