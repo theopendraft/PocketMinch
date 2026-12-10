@@ -59,7 +59,7 @@ export default function LoginPage() {
 
     if (!found) {
       setError(
-        "We couldn't find an account with that email or ID. Try akanksha@apexstudio.in, sid@apexstudio.in, or ED-01 — or open Sign-in options below."
+        "We couldn't find an account with that email or ID. Try sahel@apexstudio.in, akanksha@apexstudio.in, or ED-01 — or open Sign-in options below."
       );
       return;
     }
@@ -153,10 +153,7 @@ export default function LoginPage() {
 
               <div className="mt-5 text-xs text-slate-500">
                 Need access? Contact your{" "}
-                <span className="font-medium text-[#5B5FC7]">
-                  Senior Manager (Admin)
-                </span>
-                .
+                <span className="font-medium text-[#5B5FC7]">Admin</span>.
               </div>
 
               <div className="mt-8 flex items-center justify-end gap-2.5">

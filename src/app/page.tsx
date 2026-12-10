@@ -471,7 +471,7 @@ export default function LandingPage() {
             </h3>
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
-                { icon: ShieldCheck, title: "Senior Manager", sub: "Roles, Caps & MIS" },
+                { icon: ShieldCheck, title: "Admin", sub: "Roles, Caps & MIS" },
                 { icon: FileSpreadsheet, title: "Brand Manager", sub: "Sheet, QC & Auto-Assign" },
                 { icon: Video, title: "Video Editor", sub: "Kanban, Tiles & EOD" },
               ].map((r) => {

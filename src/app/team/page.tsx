@@ -56,7 +56,7 @@ export default function TeamManagementPage() {
   return (
     <AppShell
       title="Team & Bandwidth"
-      subtitle="Senior Manager directory — add Editors/BMs, assign roles, scope shows, and configure daily bandwidth"
+      subtitle="Admin directory — add Editors/BMs, assign roles, scope shows, and configure daily bandwidth"
       allowedRoles={["admin"]}
       headerRight={
         <button
@@ -97,8 +97,24 @@ export default function TeamManagementPage() {
                         <p className="truncate text-[11px] text-slate-500">
                           {u.email}
                         </p>
-                        <p className="font-mono text-[10px] font-semibold text-[#5B5FC7]">
-                          {u.editorId}
+                        <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold text-[#5B5FC7]">
+                          <span>{u.editorId}</span>
+                          {u.seniority && (
+                            <span
+                              className={`rounded px-1.5 py-0.2 font-sans text-[9px] font-bold ${
+                                u.seniority === "Senior"
+                                  ? "bg-[#EEF2FF] text-[#5B5FC7]"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {u.seniority}
+                            </span>
+                          )}
+                          {u.bandwidthLabel && (
+                            <span className="text-slate-400">
+                              ({u.bandwidthLabel})
+                            </span>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -128,12 +144,12 @@ export default function TeamManagementPage() {
                     >
                       <option value="editor">Video Editor</option>
                       <option value="bm">Brand Manager</option>
-                      <option value="admin">Senior Manager</option>
+                      <option value="admin">Admin</option>
                     </select>
                   </div>
 
-                  {/* Bandwidth Control for Editors */}
-                  {u.role === "editor" && (
+                  {/* Bandwidth Control for Editors & editing Admins */}
+                  {(u.role === "editor" || u.dailyCapacity > 0) && (
                     <div className="mt-3 rounded-xl border border-slate-100 bg-[#F8F9FC] p-3 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="text-slate-500">Daily Target Cap</span>

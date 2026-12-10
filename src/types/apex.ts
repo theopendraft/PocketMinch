@@ -9,7 +9,9 @@ export interface UserProfile {
   editorId: string; // Unique short ID, e.g. "ED-01", "BM-01", "ADM-01"
   sheetAlias: string; // Normalized Sheet matching name, e.g. "Pankaj"
   role: UserRole;
-  dailyCapacity: number; // Daily expected output (1st Edit = 1.0, Rev/QC = 0.5)
+  seniority?: "Senior" | "Junior";
+  bandwidthLabel?: string; // e.g. "10/12" (Realistic / Animation)
+  dailyCapacity: number; // Max daily expected output
   presenceStatus: PresenceStatus; // MS Teams-style manual status
   managedShowIds?: string[]; // Scopes which shows a BM owns/manages
   active: boolean;

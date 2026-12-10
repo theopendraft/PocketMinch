@@ -202,7 +202,7 @@ export function AppShell({
 
   const roleLabel =
     currentUser.role === "admin"
-      ? "Senior Manager"
+      ? "Admin"
       : currentUser.role === "bm"
       ? "Brand Manager"
       : "Video Editor";

@@ -144,7 +144,7 @@ export default function EodPage() {
 
             {submittedBanner && (
               <p className="mt-2.5 text-center text-xs font-semibold text-emerald-600">
-                EOD submitted and visible to Brand Managers & Senior Management.
+                EOD submitted and visible to Brand Managers &amp; Admins.
               </p>
             )}
           </div>

@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     const { data: existingRow } = await sb
       .from("workspace_sync")
       .select("state")
-      .eq("id", "apex-main")
+      .eq("id", "apex-prod-v2")
       .maybeSingle();
 
     const state = (existingRow?.state || {}) as {
@@ -231,7 +231,7 @@ export async function POST(req: NextRequest) {
 
     // Save back to Supabase workspace_sync -> triggers live Realtime broadcast!
     await sb.from("workspace_sync").upsert({
-      id: "apex-main",
+      id: "apex-prod-v2",
       state: {
         ...state,
         _sender: "sheet-webhook",

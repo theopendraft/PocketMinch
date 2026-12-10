@@ -27,7 +27,7 @@ import {
 } from "@/lib/seedData";
 import { calculateEditorBandwidths } from "@/lib/bandwidth";
 
-const STORAGE_KEY = "apex_task_hub_state_v6";
+const STORAGE_KEY = "apex_task_hub_state_v7";
 
 interface ApexStoreContextValue {
   hydrated: boolean;
@@ -196,7 +196,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     supabase
       .from("workspace_sync")
       .select("state")
-      .eq("id", "apex-main")
+      .eq("id", "apex-prod-v2")
       .maybeSingle()
       .then(({ data, error }) => {
         if (cancelled) return;
@@ -246,7 +246,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
           event: "*",
           schema: "public",
           table: "workspace_sync",
-          filter: "id=eq.apex-main",
+          filter: "id=eq.apex-prod-v2",
         },
         (payload) => {
           const row = payload.new as { state?: Record<string, unknown> } | null;
@@ -295,7 +295,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       supabase
         ?.from("workspace_sync")
         .upsert({
-          id: "apex-main",
+          id: "apex-prod-v2",
           state: snapshot,
           updated_at: new Date().toISOString(),
         })
@@ -429,7 +429,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
 
   const addUser: ApexStoreContextValue["addUser"] = (payload) => {
     if (currentUser?.role !== "admin") {
-      return { ok: false, error: "Only Senior Managers (Admin) can add team members." };
+      return { ok: false, error: "Only Admins can add team members." };
     }
     const cleanId = payload.editorId.trim().toUpperCase();
     if (users.some((u) => u.editorId.toUpperCase() === cleanId)) {

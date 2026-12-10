@@ -20,9 +20,11 @@ export function calculateEditorBandwidths(
   users: UserProfile[],
   episodes: EpisodeTask[]
 ): EditorBandwidth[] {
-  // Include both Editors and Brand Managers in team workload & QC tracking
+  // Include Editors, BMs, and editing Admins (dailyCapacity > 0) in team workload tracking
   const teamMembers = users.filter(
-    (u) => (u.role === "editor" || u.role === "bm") && u.active
+    (u) =>
+      u.active &&
+      (u.role === "editor" || u.role === "bm" || u.dailyCapacity > 0)
   );
 
   return teamMembers.map((editor) => {

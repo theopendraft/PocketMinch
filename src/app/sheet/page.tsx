@@ -227,14 +227,18 @@ export default function ProductionSheetPage() {
     setTimeout(() => setCopiedDelivery(false), 2500);
   };
 
+  // All active Editors + editing Admins (Sahel, Dibakar, Pankaj)
   const editors = useMemo(
-    () => users.filter((u) => u.role === "editor" && u.active),
+    () =>
+      users.filter(
+        (u) => u.active && (u.role === "editor" || (u.role === "admin" && u.dailyCapacity > 0))
+      ),
     [users]
   );
 
-  // QC pool includes both Editors and Brand Managers
+  // QC pool includes Editors, BMs, and Admins
   const qcTeam = useMemo(
-    () => users.filter((u) => (u.role === "editor" || u.role === "bm") && u.active),
+    () => users.filter((u) => u.active),
     [users]
   );
 
