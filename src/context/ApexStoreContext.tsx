@@ -1,0 +1,849 @@
+"use client";
+
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  AppNotification,
+  EditorBandwidth,
+  EodSubmission,
+  EpisodeTask,
+  PipelineStage,
+  PresenceStatus,
+  ShowTab,
+  TaskEvent,
+  UserProfile,
+  UserRole,
+} from "@/types/apex";
+import {
+  SEED_EPISODES,
+  SEED_EVENTS,
+  SEED_NOTIFICATIONS,
+  SEED_SHOWS,
+  SEED_USERS,
+} from "@/lib/seedData";
+import { calculateEditorBandwidths } from "@/lib/bandwidth";
+
+const STORAGE_KEY = "apex_task_hub_state_v4";
+
+interface ApexStoreContextValue {
+  hydrated: boolean;
+  currentUser: UserProfile | null;
+  users: UserProfile[];
+  shows: ShowTab[];
+  authorizedShows: ShowTab[];
+  episodes: EpisodeTask[];
+  bandwidths: EditorBandwidth[];
+  notifications: AppNotification[];
+  myNotifications: AppNotification[];
+  events: TaskEvent[];
+  eodSubmissions: EodSubmission[];
+  syncStatus: string;
+
+  // Auth & Presence
+  loginAsUser: (userId: string) => void;
+  logout: () => void;
+  setMyPresence: (status: PresenceStatus) => void;
+
+  // Admin Team Management
+  addUser: (payload: {
+    name: string;
+    email: string;
+    editorId: string;
+    role: UserRole;
+    dailyCapacity: number;
+    managedShowIds?: string[];
+  }) => { ok: boolean; error?: string };
+  updateUser: (userId: string, patch: Partial<UserProfile>) => void;
+
+  // Show & Sheet Management (BM & Admin)
+  addShowTab: (tabName: string, brandName: string, targetEpisodes: number) => ShowTab | null;
+  bulkAddEpisodes: (
+    showId: string,
+    rows: Array<{
+      epNo: string;
+      taskId: string;
+      rawVideoUrl?: string;
+      scriptUrl?: string;
+      edit1EditorTag?: string;
+    }>
+  ) => number;
+  assignEditor: (
+    episodeId: string,
+    stage: "qc" | "edit1" | "rev1" | "rev2",
+    editorId: string | null,
+    isOverride?: boolean
+  ) => void;
+  bulkAssignEditor: (
+    episodeIds: string[],
+    stage: "edit1" | "rev1" | "rev2",
+    editorId: string
+  ) => void;
+  bmReviewVideo: (
+    episodeId: string,
+    stage: "edit1" | "rev1",
+    decision: "APPROVE" | "REMARK",
+    remark?: string,
+    assignNextEditorId?: string | null
+  ) => void;
+  updateEpisodeCell: (
+    episodeId: string,
+    patch: Partial<EpisodeTask>,
+    summary: string,
+    stage: PipelineStage
+  ) => void;
+
+  // Editor Actions (Strictly own tasks only)
+  editorUpdateMyTask: (
+    episodeId: string,
+    stage: "qc" | "edit1" | "rev1" | "rev2",
+    status: "IN_PROGRESS" | "PAUSED" | "DONE" | "FLAG",
+    link?: string,
+    flagReason?: string
+  ) => { ok: boolean; error?: string };
+  submitEod: (notes: string) => void;
+
+  // Notifications
+  markAllNotificationsRead: () => void;
+  resetDemoData: () => void;
+}
+
+const ApexStoreContext = createContext<ApexStoreContextValue | null>(null);
+
+export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
+  const [hydrated, setHydrated] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [users, setUsers] = useState<UserProfile[]>(SEED_USERS);
+  const [shows, setShows] = useState<ShowTab[]>(SEED_SHOWS);
+  const [episodes, setEpisodes] = useState<EpisodeTask[]>(SEED_EPISODES);
+  const [notifications, setNotifications] = useState<AppNotification[]>(SEED_NOTIFICATIONS);
+  const [events, setEvents] = useState<TaskEvent[]>(SEED_EVENTS);
+  const [eodSubmissions, setEodSubmissions] = useState<EodSubmission[]>([]);
+  const [syncStatus, setSyncStatus] = useState<string>("Synced with Apex Internal 2");
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.users) setUsers(parsed.users);
+        if (parsed.shows) setShows(parsed.shows);
+        if (parsed.episodes) setEpisodes(parsed.episodes);
+        if (parsed.notifications) setNotifications(parsed.notifications);
+        if (parsed.events) setEvents(parsed.events);
+        if (parsed.eodSubmissions) setEodSubmissions(parsed.eodSubmissions);
+        if (parsed.currentUserId) setCurrentUserId(parsed.currentUserId);
+      }
+    } catch {
+      // Ignore corrupt storage
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          currentUserId,
+          users,
+          shows,
+          episodes,
+          notifications,
+          events,
+          eodSubmissions,
+        })
+      );
+    } catch {
+      // Ignore quota
+    }
+  }, [hydrated, currentUserId, users, shows, episodes, notifications, events, eodSubmissions]);
+
+  const currentUser = useMemo(
+    () => users.find((u) => u.id === currentUserId) || null,
+    [users, currentUserId]
+  );
+
+  const authorizedShows = useMemo(() => {
+    if (!currentUser) return [];
+    if (currentUser.role === "admin") return shows;
+    if (currentUser.role === "bm") {
+      const owned = new Set(currentUser.managedShowIds || []);
+      return shows.filter((s) => s.ownerBmId === currentUser.id || owned.has(s.id));
+    }
+    return [];
+  }, [currentUser, shows]);
+
+  const bandwidths = useMemo(
+    () => calculateEditorBandwidths(users, episodes),
+    [users, episodes]
+  );
+
+  const myNotifications = useMemo(
+    () => (currentUser ? notifications.filter((n) => n.userId === currentUser.id) : []),
+    [notifications, currentUser]
+  );
+
+  const pushNotification = (
+    userId: string,
+    type: AppNotification["type"],
+    title: string,
+    message: string,
+    episodeId?: string
+  ) => {
+    setNotifications((prev) => [
+      {
+        id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        userId,
+        episodeId,
+        type,
+        title,
+        message,
+        read: false,
+        createdAt: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+  };
+
+  const pushEvent = (
+    episodeId: string,
+    epNo: string,
+    showName: string,
+    stage: PipelineStage | "sync",
+    eventType: TaskEvent["eventType"],
+    summary: string
+  ) => {
+    setEvents((prev) => [
+      {
+        id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        episodeId,
+        epNo,
+        showName,
+        actorName: currentUser ? `${currentUser.name} (${currentUser.editorId})` : "System",
+        stage,
+        eventType,
+        summary,
+        createdAt: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+  };
+
+  const pushToSheetWebhook = (
+    tabName: string,
+    sheetRowNumber: number,
+    updates: Record<string, unknown>
+  ) => {
+    setSyncStatus(`Syncing ${tabName} Row #${sheetRowNumber}...`);
+    fetch("/api/sync/sheet-webhook", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tabName, sheetRowNumber, updates }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        setSyncStatus(
+          d.mode === "live-sheet"
+            ? `Synced ${tabName} Row #${sheetRowNumber} to Google Sheets`
+            : `Saved ${tabName} Row #${sheetRowNumber} • Live in App`
+        );
+      })
+      .catch(() => setSyncStatus("Saved locally"));
+  };
+
+  const loginAsUser = (userId: string) => setCurrentUserId(userId);
+  const logout = () => setCurrentUserId(null);
+
+  const setMyPresence = (status: PresenceStatus) => {
+    if (!currentUser) return;
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === currentUser.id ? { ...u, presenceStatus: status } : u
+      )
+    );
+  };
+
+  const addUser: ApexStoreContextValue["addUser"] = (payload) => {
+    if (currentUser?.role !== "admin") {
+      return { ok: false, error: "Only Senior Managers (Admin) can add team members." };
+    }
+    const cleanId = payload.editorId.trim().toUpperCase();
+    if (users.some((u) => u.editorId.toUpperCase() === cleanId)) {
+      return { ok: false, error: `ID "${cleanId}" is already in use.` };
+    }
+    const newUser: UserProfile = {
+      id: `u-${Date.now()}`,
+      name: payload.name.trim(),
+      email: payload.email.trim().toLowerCase(),
+      editorId: cleanId,
+      sheetAlias: payload.name.trim(),
+      role: payload.role,
+      dailyCapacity: payload.role === "editor" ? payload.dailyCapacity : 0,
+      presenceStatus: "available",
+      managedShowIds: payload.role === "bm" ? payload.managedShowIds || [] : undefined,
+      active: true,
+    };
+    setUsers((prev) => [...prev, newUser]);
+    pushEvent(
+      "system",
+      "—",
+      "Team",
+      "sync",
+      "team_change",
+      `Added ${newUser.name} (${newUser.editorId}) as ${newUser.role.toUpperCase()}`
+    );
+    return { ok: true };
+  };
+
+  const updateUser = (userId: string, patch: Partial<UserProfile>) => {
+    if (currentUser?.role !== "admin") return;
+    setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, ...patch } : u)));
+  };
+
+  const addShowTab = (tabName: string, brandName: string, targetEpisodes: number) => {
+    if (!currentUser || currentUser.role === "editor") return null;
+    const newShow: ShowTab = {
+      id: `show-${Date.now()}`,
+      tabName: tabName.trim(),
+      brandName: brandName.trim() || "Pocket — Apex Internal 2",
+      targetEpisodes: targetEpisodes || 20,
+      ownerBmId: currentUser.id,
+    };
+    setShows((prev) => [...prev, newShow]);
+    if (currentUser.role === "bm") {
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === currentUser.id
+            ? { ...u, managedShowIds: [...(u.managedShowIds || []), newShow.id] }
+            : u
+        )
+      );
+    }
+    return newShow;
+  };
+
+  const bulkAddEpisodes: ApexStoreContextValue["bulkAddEpisodes"] = (showId, rows) => {
+    if (!currentUser || currentUser.role === "editor") return 0;
+    const show = shows.find((s) => s.id === showId);
+    if (!show) return 0;
+
+    const existingMaxRow = episodes
+      .filter((e) => e.showId === showId)
+      .reduce((m, e) => Math.max(m, e.sheetRowNumber), 1);
+
+    const now = new Date().toISOString();
+    const created: EpisodeTask[] = rows.map((r, idx) => {
+      const matchedEditor = r.edit1EditorTag
+        ? users.find(
+            (u) =>
+              u.role === "editor" &&
+              (u.editorId.toLowerCase() === r.edit1EditorTag!.toLowerCase() ||
+                u.sheetAlias.toLowerCase() === r.edit1EditorTag!.toLowerCase() ||
+                u.name.toLowerCase() === r.edit1EditorTag!.toLowerCase())
+          )
+        : undefined;
+
+      return {
+        id: `ep-${Date.now()}-${idx}`,
+        showId,
+        sheetRowNumber: existingMaxRow + idx + 1,
+        epNo: r.epNo.trim(),
+        taskId: r.taskId.trim(),
+        remarks: matchedEditor ? "IN_PROGRESS" : "UNASSIGNED",
+        rawVideoUrl: r.rawVideoUrl?.trim() || `https://drive.google.com/raw/ep${r.epNo.trim()}`,
+        scriptUrl: r.scriptUrl?.trim() || `https://docs.google.com/script/ep${r.epNo.trim()}`,
+        initialQcBy: "",
+        qcEditorId: null,
+        initialQcStatus: "Pending",
+        edit1EditorId: matchedEditor?.id || null,
+        edit1Status: matchedEditor ? "ASSIGNED" : "UNASSIGNED",
+        edit1Link: "",
+        edit1LinkColor: "NONE",
+        qc1By: "",
+        rev1EditorId: null,
+        rev1Status: "NONE",
+        rev1Link: "",
+        rev1LinkColor: "NONE",
+        rev2InputLink: "",
+        qc2By: "",
+        rev2EditorId: null,
+        rev2Status: "NONE",
+        rev2Link: "",
+        rev2LinkColor: "NONE",
+        uploadStatus: "PENDING",
+        uploadedById: null,
+        updatedAt: now,
+      };
+    });
+
+    setEpisodes((prev) => [...prev, ...created]);
+    pushEvent(
+      created[0]?.id || "bulk",
+      `${created[0]?.epNo || ""}–${created[created.length - 1]?.epNo || ""}`,
+      show.tabName,
+      "sync",
+      "sheet_sync",
+      `Bulk imported ${created.length} episodes into ${show.tabName}`
+    );
+    return created.length;
+  };
+
+  const assignEditor = (
+    episodeId: string,
+    stage: "qc" | "edit1" | "rev1" | "rev2",
+    editorId: string | null,
+    isOverride = false
+  ) => {
+    if (!currentUser || currentUser.role === "editor") return;
+    const ep = episodes.find((e) => e.id === episodeId);
+    if (!ep) return;
+    const show = shows.find((s) => s.id === ep.showId);
+    if (!show) return;
+
+    if (
+      currentUser.role === "bm" &&
+      show.ownerBmId !== currentUser.id &&
+      !(currentUser.managedShowIds || []).includes(show.id)
+    ) {
+      return;
+    }
+
+    const prevEditorId =
+      stage === "qc"
+        ? ep.qcEditorId || null
+        : stage === "edit1"
+        ? ep.edit1EditorId
+        : stage === "rev1"
+        ? ep.rev1EditorId
+        : ep.rev2EditorId;
+    const newEditor = users.find((u) => u.id === editorId);
+    const isRealloc = Boolean(prevEditorId && prevEditorId !== editorId);
+
+    setEpisodes((prev) =>
+      prev.map((item) => {
+        if (item.id !== episodeId) return item;
+        if (stage === "qc") {
+          return {
+            ...item,
+            qcEditorId: editorId,
+            initialQcBy: newEditor?.name || "",
+            initialQcStatus: editorId ? "Pending" : "Pending",
+            updatedAt: new Date().toISOString(),
+          };
+        }
+        if (stage === "edit1") {
+          return {
+            ...item,
+            edit1EditorId: editorId,
+            edit1Status: editorId ? "ASSIGNED" : "UNASSIGNED",
+            remarks: editorId ? "IN_PROGRESS" : "UNASSIGNED",
+            updatedAt: new Date().toISOString(),
+          };
+        }
+        if (stage === "rev1") {
+          return {
+            ...item,
+            rev1EditorId: editorId,
+            rev1Status: editorId ? "ASSIGNED" : "NONE",
+            updatedAt: new Date().toISOString(),
+          };
+        }
+        return {
+          ...item,
+          rev2EditorId: editorId,
+          rev2Status: editorId ? "ASSIGNED" : "NONE",
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+
+    const stageLabel =
+      stage === "qc"
+        ? "QC Task (0.5)"
+        : stage === "edit1"
+        ? "1st Edit (1.0)"
+        : stage === "rev1"
+        ? "Rev 1 / Remarks (0.5)"
+        : "Rev 2 (0.5)";
+
+    pushEvent(
+      ep.id,
+      ep.epNo,
+      show.tabName,
+      stage,
+      isRealloc ? "reallocated" : "assigned",
+      newEditor
+        ? `${isRealloc ? "Reallocated" : "Assigned"} ${stageLabel} to ${newEditor.name} (${newEditor.editorId})${
+            isOverride ? " [Over Target]" : ""
+          }`
+        : `Unassigned ${stageLabel}`
+    );
+
+    if (newEditor) {
+      pushNotification(
+        newEditor.id,
+        isRealloc ? "reallocated" : "assigned",
+        `${isRealloc ? "Task Reallocated" : "New Task"} — ${show.tabName} EP ${ep.epNo}`,
+        `${currentUser.name} assigned you ${stageLabel} (Task #${ep.taskId}).`,
+        ep.id
+      );
+    }
+
+    if (isRealloc && prevEditorId) {
+      pushNotification(
+        prevEditorId,
+        "reallocated",
+        `Task Reallocated — EP ${ep.epNo}`,
+        `${show.tabName} EP ${ep.epNo} (${stageLabel}) moved to ${newEditor?.name || "Unassigned"}.`,
+        ep.id
+      );
+    }
+
+    pushToSheetWebhook(show.tabName, ep.sheetRowNumber, {
+      [`${stage}Editor`]: newEditor?.sheetAlias || "",
+    });
+  };
+
+  const bulkAssignEditor = (
+    episodeIds: string[],
+    stage: "edit1" | "rev1" | "rev2",
+    editorId: string
+  ) => {
+    for (const id of episodeIds) {
+      assignEditor(id, stage, editorId, true);
+    }
+  };
+
+  const bmReviewVideo: ApexStoreContextValue["bmReviewVideo"] = (
+    episodeId,
+    stage,
+    decision,
+    remark,
+    assignNextEditorId
+  ) => {
+    if (!currentUser || currentUser.role === "editor") return;
+    const ep = episodes.find((e) => e.id === episodeId);
+    if (!ep) return;
+    const show = shows.find((s) => s.id === ep.showId);
+    if (!show) return;
+
+    const patch: Partial<EpisodeTask> = {};
+    if (stage === "edit1") {
+      patch.qc1By = currentUser.name;
+      if (decision === "APPROVE") {
+        patch.edit1LinkColor = "GREEN";
+        patch.qc1Remark = "";
+      } else {
+        patch.edit1LinkColor = "RED";
+        patch.qc1Remark = remark?.trim() || "Changes requested by BM";
+        if (assignNextEditorId) {
+          patch.rev1EditorId = assignNextEditorId;
+          patch.rev1Status = "ASSIGNED";
+        }
+      }
+    } else {
+      patch.qc2By = currentUser.name;
+      if (decision === "APPROVE") {
+        patch.rev1LinkColor = "GREEN";
+      } else {
+        patch.rev1LinkColor = "RED";
+        if (assignNextEditorId) {
+          patch.rev2EditorId = assignNextEditorId;
+          patch.rev2Status = "ASSIGNED";
+        }
+      }
+    }
+
+    setEpisodes((prev) =>
+      prev.map((item) =>
+        item.id === episodeId
+          ? { ...item, ...patch, updatedAt: new Date().toISOString() }
+          : item
+      )
+    );
+
+    const nextEditor = assignNextEditorId
+      ? users.find((u) => u.id === assignNextEditorId)
+      : null;
+
+    pushEvent(
+      ep.id,
+      ep.epNo,
+      show.tabName,
+      stage,
+      decision === "APPROVE" ? "qc_approved" : "qc_rejected",
+      decision === "APPROVE"
+        ? `BM Approved ${stage.toUpperCase()} -> Marked GREEN`
+        : `BM Marked ${stage.toUpperCase()} RED ("${remark || "Changes needed"}")${
+            nextEditor ? ` & assigned revision to ${nextEditor.name}` : ""
+          }`
+    );
+
+    if (decision === "REMARK" && nextEditor) {
+      pushNotification(
+        nextEditor.id,
+        "qc_remark",
+        `Revision Remarks Assigned — ${show.tabName} EP ${ep.epNo}`,
+        `${currentUser.name} marked ${stage.toUpperCase()} RED with remark: "${
+          remark || "Changes requested"
+        }" and assigned you the revision (0.5 slot).`,
+        ep.id
+      );
+    }
+
+    pushToSheetWebhook(show.tabName, ep.sheetRowNumber, patch);
+  };
+
+  const updateEpisodeCell = (
+    episodeId: string,
+    patch: Partial<EpisodeTask>,
+    summary: string,
+    stage: PipelineStage
+  ) => {
+    if (!currentUser || currentUser.role === "editor") return;
+    const ep = episodes.find((e) => e.id === episodeId);
+    if (!ep) return;
+    const show = shows.find((s) => s.id === ep.showId);
+    if (!show) return;
+
+    setEpisodes((prev) =>
+      prev.map((item) =>
+        item.id === episodeId
+          ? { ...item, ...patch, updatedAt: new Date().toISOString() }
+          : item
+      )
+    );
+    pushEvent(ep.id, ep.epNo, show.tabName, stage, "status_changed", summary);
+    pushToSheetWebhook(show.tabName, ep.sheetRowNumber, patch);
+  };
+
+  const editorUpdateMyTask: ApexStoreContextValue["editorUpdateMyTask"] = (
+    episodeId,
+    stage,
+    status,
+    link,
+    flagReason
+  ) => {
+    if (!currentUser) return { ok: false, error: "Not logged in" };
+    const ep = episodes.find((e) => e.id === episodeId);
+    if (!ep) return { ok: false, error: "Episode not found" };
+
+    const assignedOwner =
+      stage === "qc"
+        ? ep.qcEditorId
+        : stage === "edit1"
+        ? ep.edit1EditorId
+        : stage === "rev1"
+        ? ep.rev1EditorId
+        : ep.rev2EditorId;
+
+    if (assignedOwner !== currentUser.id) {
+      return {
+        ok: false,
+        error: "Unauthorized: You can only update tasks assigned to your Editor ID.",
+      };
+    }
+
+    const show = shows.find((s) => s.id === ep.showId);
+    const patch: Partial<EpisodeTask> = {};
+    const todayDateStr = new Date().toISOString().slice(0, 10);
+
+    if (stage === "qc") {
+      patch.initialQcStatus = status === "DONE" ? "Qc done" : "IN_PROGRESS";
+      if (status === "DONE") patch.completedDate = todayDateStr;
+    } else if (stage === "edit1") {
+      patch.edit1Status = status;
+      if (link !== undefined) patch.edit1Link = link;
+      if (status === "FLAG") {
+        patch.edit1LinkColor = "RED";
+        patch.edit1FlagReason = flagReason;
+        patch.remarks = "FLAGGED";
+      } else if (status === "DONE") {
+        // Leave link color NONE until BM reviews & marks Green or Red!
+        patch.edit1LinkColor = "NONE";
+        patch.remarks = "IN_PROGRESS";
+        patch.completedDate = todayDateStr;
+      }
+    } else if (stage === "rev1") {
+      patch.rev1Status = status;
+      if (link !== undefined) patch.rev1Link = link;
+      if (status === "FLAG") {
+        patch.rev1LinkColor = "RED";
+        patch.rev1FlagReason = flagReason;
+        patch.remarks = "FLAGGED";
+      } else if (status === "DONE") {
+        patch.rev1LinkColor = "NONE";
+        patch.completedDate = todayDateStr;
+      }
+    } else {
+      patch.rev2Status = status;
+      if (link !== undefined) patch.rev2Link = link;
+      if (status === "FLAG") patch.rev2LinkColor = "RED";
+      else if (status === "DONE") {
+        patch.rev2LinkColor = "NONE";
+        patch.completedDate = todayDateStr;
+      }
+    }
+
+    setEpisodes((prev) =>
+      prev.map((item) =>
+        item.id === episodeId
+          ? { ...item, ...patch, updatedAt: new Date().toISOString() }
+          : item
+      )
+    );
+
+    if (show) {
+      pushEvent(
+        ep.id,
+        ep.epNo,
+        show.tabName,
+        stage,
+        status === "FLAG" ? "flagged" : "status_changed",
+        status === "FLAG"
+          ? `Flagged ${stage.toUpperCase()}: ${flagReason}`
+          : status === "DONE"
+          ? `Submitted ${stage.toUpperCase()} for BM Review`
+          : `Set ${stage.toUpperCase()} -> ${status}`
+      );
+
+      if (status === "FLAG") {
+        pushNotification(
+          show.ownerBmId,
+          "flagged",
+          `Red Flag — ${show.tabName} EP ${ep.epNo}`,
+          `${currentUser.name} (${currentUser.editorId}) flagged ${stage.toUpperCase()}: "${flagReason}".`,
+          ep.id
+        );
+      } else if (status === "DONE" && stage !== "qc") {
+        pushNotification(
+          show.ownerBmId,
+          "assigned",
+          `Ready for Review — ${show.tabName} EP ${ep.epNo}`,
+          `${currentUser.name} submitted ${stage.toUpperCase()} link for your QC approval.`,
+          ep.id
+        );
+      }
+
+      pushToSheetWebhook(show.tabName, ep.sheetRowNumber, patch);
+    }
+
+    return { ok: true };
+  };
+
+  const submitEod = (notes: string) => {
+    if (!currentUser) return;
+    const edit1Completed = episodes.filter(
+      (e) => e.edit1EditorId === currentUser.id && e.edit1Status === "DONE"
+    ).length;
+    const revCompleted = episodes.filter(
+      (e) =>
+        (e.rev1EditorId === currentUser.id && e.rev1Status === "DONE") ||
+        (e.rev2EditorId === currentUser.id && e.rev2Status === "DONE")
+    ).length;
+    const qcCompleted = episodes.filter(
+      (e) =>
+        e.qcEditorId === currentUser.id &&
+        e.edit1EditorId !== currentUser.id &&
+        e.initialQcStatus === "Qc done"
+    ).length;
+    const flaggedCount = episodes.filter(
+      (e) =>
+        (e.edit1EditorId === currentUser.id && e.edit1Status === "FLAG") ||
+        (e.rev1EditorId === currentUser.id && e.rev1Status === "FLAG")
+    ).length;
+
+    const entry: EodSubmission = {
+      id: `eod-${Date.now()}`,
+      editorId: currentUser.id,
+      editorName: currentUser.name,
+      editorTag: currentUser.editorId,
+      logDate: new Date().toISOString().slice(0, 10),
+      edit1Completed,
+      revCompleted,
+      qcCompleted,
+      flaggedCount,
+      weightedPoints: Number(
+        (edit1Completed * 1.0 + revCompleted * 0.5 + qcCompleted * 0.5).toFixed(1)
+      ),
+      notes,
+      submittedAt: new Date().toISOString(),
+    };
+
+    setEodSubmissions((prev) => [
+      entry,
+      ...prev.filter((x) => x.editorId !== currentUser.id),
+    ]);
+
+    users
+      .filter((u) => u.role === "bm" || u.role === "admin")
+      .forEach((mgr) =>
+        pushNotification(
+          mgr.id,
+          "eod",
+          `EOD Submitted — ${currentUser.name} (${currentUser.editorId})`,
+          `${edit1Completed} Edits, ${revCompleted} Revisions, ${qcCompleted} QCs (${entry.weightedPoints} pts).`
+        )
+      );
+  };
+
+  const markAllNotificationsRead = () => {
+    if (!currentUser) return;
+    setNotifications((prev) =>
+      prev.map((n) => (n.userId === currentUser.id ? { ...n, read: true } : n))
+    );
+  };
+
+  const resetDemoData = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setUsers(SEED_USERS);
+    setShows(SEED_SHOWS);
+    setEpisodes(SEED_EPISODES);
+    setNotifications(SEED_NOTIFICATIONS);
+    setEvents(SEED_EVENTS);
+    setEodSubmissions([]);
+  };
+
+  return (
+    <ApexStoreContext.Provider
+      value={{
+        hydrated,
+        currentUser,
+        users,
+        shows,
+        authorizedShows,
+        episodes,
+        bandwidths,
+        notifications,
+        myNotifications,
+        events,
+        eodSubmissions,
+        syncStatus,
+        loginAsUser,
+        logout,
+        setMyPresence,
+        addUser,
+        updateUser,
+        addShowTab,
+        bulkAddEpisodes,
+        assignEditor,
+        bulkAssignEditor,
+        bmReviewVideo,
+        updateEpisodeCell,
+        editorUpdateMyTask,
+        submitEod,
+        markAllNotificationsRead,
+        resetDemoData,
+      }}
+    >
+      {children}
+    </ApexStoreContext.Provider>
+  );
+}
+
+export function useApexStore() {
+  const ctx = useContext(ApexStoreContext);
+  if (!ctx) throw new Error("useApexStore must be used inside ApexStoreProvider");
+  return ctx;
+}
