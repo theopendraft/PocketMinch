@@ -1,174 +1,290 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApexStore } from "@/context/ApexStoreContext";
 import { UserProfile } from "@/types/apex";
 import { getInitials, getPresenceDot } from "@/components/AppShell";
 import {
-  ArrowRight,
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   Clapperboard,
-  FileSpreadsheet,
-  ShieldCheck,
-  Video,
+  KeyRound,
+  Loader2,
 } from "lucide-react";
 
 export default function LoginPage() {
   const { users, loginAsUser } = useApexStore();
   const router = useRouter();
 
-  const handleLogin = (user: UserProfile) => {
-    loginAsUser(user.id);
-    if (user.role === "editor") router.push("/my-tasks");
-    else if (user.role === "bm") router.push("/sheet");
-    else router.push("/overview");
+  const [step, setStep] = useState<"IDENTIFIER" | "PASSWORD">("IDENTIFIER");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [keepSignedIn, setKeepSignedIn] = useState(true);
+  const [matchedUser, setMatchedUser] = useState<UserProfile | null>(null);
+  const [error, setError] = useState("");
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [showQuickOptions, setShowQuickOptions] = useState(false);
+
+  const activeUsers = users.filter((u) => u.active);
+
+  const completeSignIn = (user: UserProfile) => {
+    setIsVerifying(true);
+    setTimeout(() => {
+      loginAsUser(user.id);
+      if (user.role === "editor") router.push("/my-tasks");
+      else if (user.role === "bm") router.push("/sheet");
+      else router.push("/overview");
+    }, 320);
   };
 
-  const admins = users.filter((u) => u.role === "admin" && u.active);
-  const bms = users.filter((u) => u.role === "bm" && u.active);
-  const editors = users.filter((u) => u.role === "editor" && u.active);
+  const handleNext = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const q = identifier.trim().toLowerCase();
+    if (!q) {
+      setError("Enter your studio email or Editor ID.");
+      return;
+    }
+
+    const found = activeUsers.find(
+      (u) =>
+        u.email.toLowerCase() === q ||
+        u.editorId.toLowerCase() === q ||
+        u.name.toLowerCase() === q
+    );
+
+    if (!found) {
+      setError(
+        "We couldn't find an account with that email or ID. Try akanksha@apexstudio.in, sid@apexstudio.in, or ED-01 — or open Sign-in options below."
+      );
+      return;
+    }
+
+    setMatchedUser(found);
+    setStep("PASSWORD");
+  };
+
+  const handlePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!matchedUser) return;
+    setError("");
+    if (!password.trim()) {
+      setError("Please enter your password (any password works in demo mode).");
+      return;
+    }
+    completeSignIn(matchedUser);
+  };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F5F6FA] px-4 py-12 text-slate-900">
-      <div className="w-full max-w-4xl">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5B5FC7] text-white shadow-md shadow-[#5B5FC7]/30">
-            <Clapperboard className="h-6 w-6" />
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#F2F4F8] px-4 py-10 text-slate-900">
+      {/* Subtle Microsoft Fluent Acrylic Mesh Background */}
+      <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#5B5FC7]/12 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-emerald-400/12 blur-3xl" />
+      <div className="pointer-events-none absolute left-1/2 top-1/3 h-80 w-80 -translate-x-1/2 rounded-full bg-sky-300/10 blur-3xl" />
+
+      <div className="relative z-10 w-full max-w-[440px] animate-slide-up">
+        {/* Main Microsoft-Style Auth Card */}
+        <div className="relative overflow-hidden rounded-xl border border-slate-200/90 bg-white p-8 shadow-xl shadow-slate-300/40 sm:p-10">
+          {/* Top Verifying Shimmer Bar */}
+          {isVerifying && (
+            <div className="skeleton-shimmer absolute left-0 right-0 top-0 h-1 bg-[#5B5FC7]" />
+          )}
+
+          {/* Brand Header */}
+          <div className="mb-6 flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#5B5FC7] text-white">
+              <Clapperboard className="h-4 w-4" />
+            </div>
+            <span className="text-sm font-bold tracking-tight text-slate-800">
+              Apex Studio OS
+            </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Sign in to Apex Studio OS
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            Choose your role-isolated workspace — inspired by Microsoft Teams,
-            Jira, Slack & GitHub.
-          </p>
+
+          {step === "IDENTIFIER" ? (
+            <form onSubmit={handleNext} className="animate-fade-in">
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                Sign in
+              </h1>
+              <p className="mt-1 text-xs text-slate-500">
+                to continue to Apex Studio Workspace
+              </p>
+
+              <div className="mt-5">
+                <input
+                  type="text"
+                  value={identifier}
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    if (error) setError("");
+                  }}
+                  placeholder="Email or Editor ID (e.g. akanksha@apexstudio.in or ED-01)"
+                  className="w-full border-b-2 border-slate-300 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#5B5FC7] focus:outline-none"
+                  autoFocus
+                />
+                {error && (
+                  <p className="mt-2 text-xs leading-relaxed text-rose-600">
+                    {error}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-5 text-xs text-slate-500">
+                Need access? Contact your{" "}
+                <span className="font-medium text-[#5B5FC7]">
+                  Senior Manager (Admin)
+                </span>
+                .
+              </div>
+
+              <div className="mt-8 flex items-center justify-end gap-2.5">
+                <Link
+                  href="/"
+                  className="rounded-md bg-slate-200/80 px-5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                >
+                  Back
+                </Link>
+                <button
+                  type="submit"
+                  className="rounded-md bg-[#5B5FC7] px-7 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#4B4FB5]"
+                >
+                  Next
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handlePasswordSubmit} className="animate-fade-in">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("IDENTIFIER");
+                  setPassword("");
+                  setError("");
+                }}
+                className="mb-3 inline-flex items-center gap-1.5 rounded-full py-1 pr-2 text-xs text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>{matchedUser?.email}</span>
+              </button>
+
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+                Enter password
+              </h1>
+              <p className="mt-1 text-xs text-slate-500">
+                Signing in as{" "}
+                <strong className="text-slate-800">{matchedUser?.name}</strong> (
+                {matchedUser?.role.toUpperCase()} • {matchedUser?.editorId})
+              </p>
+
+              <div className="mt-5">
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError("");
+                  }}
+                  placeholder="Password"
+                  className="w-full border-b-2 border-slate-300 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#5B5FC7] focus:outline-none"
+                  autoFocus
+                />
+                {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
+              </div>
+
+              <label className="mt-4 flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={keepSignedIn}
+                  onChange={(e) => setKeepSignedIn(e.target.checked)}
+                  className="rounded border-slate-300 text-[#5B5FC7] focus:ring-[#5B5FC7]"
+                />
+                Keep me signed in
+              </label>
+
+              <div className="mt-7 flex items-center justify-end gap-2.5">
+                <button
+                  type="submit"
+                  disabled={isVerifying}
+                  className="flex items-center gap-2 rounded-md bg-[#5B5FC7] px-7 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#4B4FB5] disabled:opacity-60"
+                >
+                  {isVerifying && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {isVerifying ? "Signing in..." : "Sign in"}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
 
-        {/* 3 Clean White Fluent Cards */}
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {/* Senior Manager / Admin */}
-          <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex items-center gap-2 text-[#5B5FC7]">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EEF2FF]">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold uppercase tracking-wider">
-                Senior Manager
-              </span>
-            </div>
-            <p className="mb-4 text-xs text-slate-500">
-              Full control over team roles, bandwidth caps, all shows, Team MIS,
-              and studio health analytics.
-            </p>
-            <div className="mt-auto space-y-2">
-              {admins.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => handleLogin(u)}
-                  className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-left text-xs transition hover:border-[#5B5FC7]/50 hover:bg-[#EEF2FF]/60"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EEF2FF] font-bold text-[#5B5FC7]">
-                      {getInitials(u.name)}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-900">{u.name}</p>
-                      <p className="font-mono text-[10px] text-slate-500">
-                        {u.editorId}
-                      </p>
-                    </div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-slate-400" />
-                </button>
-              ))}
-            </div>
-          </div>
+        {/* Authentic Microsoft-Style "Sign-in options" Bar Below Card */}
+        <div className="mt-4 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-md shadow-slate-300/30">
+          <button
+            type="button"
+            onClick={() => setShowQuickOptions((v) => !v)}
+            className="flex w-full items-center justify-between px-6 py-3.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            <span className="flex items-center gap-2.5">
+              <KeyRound className="h-4 w-4 text-[#5B5FC7]" />
+              Sign-in options (Quick Demo Accounts)
+            </span>
+            {showQuickOptions ? (
+              <ChevronUp className="h-4 w-4 text-slate-400" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-slate-400" />
+            )}
+          </button>
 
-          {/* Brand Manager */}
-          <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex items-center gap-2 text-indigo-600">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50">
-                <FileSpreadsheet className="h-4 w-4" />
+          {showQuickOptions && (
+            <div className="animate-fade-in border-t border-slate-100 bg-[#F8F9FC] p-4">
+              <p className="mb-2.5 text-[11px] font-medium text-slate-500">
+                Pick any studio role for instant 1-click demo access:
+              </p>
+              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                {activeUsers.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => completeSignIn(u)}
+                    className="flex w-full items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-xs transition hover:border-[#5B5FC7]/50 hover:bg-[#EEF2FF]/50"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div className="relative flex h-7 w-7 items-center justify-center rounded-full bg-[#EEF2FF] text-[10px] font-bold text-[#5B5FC7]">
+                        {getInitials(u.name)}
+                        <span
+                          className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white ${getPresenceDot(
+                            u.presenceStatus
+                          )}`}
+                        />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-slate-900">{u.name}</p>
+                        <p className="font-mono text-[10px] text-slate-400">
+                          {u.email}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        u.role === "admin"
+                          ? "bg-purple-50 text-purple-700"
+                          : u.role === "bm"
+                          ? "bg-[#EEF2FF] text-[#5B5FC7]"
+                          : "bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      {u.role}
+                    </span>
+                  </button>
+                ))}
               </div>
-              <span className="text-xs font-bold uppercase tracking-wider">
-                Brand Manager
-              </span>
             </div>
-            <p className="mb-4 text-xs text-slate-500">
-              In-app Google Sheet replica for assigned shows, bulk paste, QC
-              Green/Red reviews, and Team MIS.
-            </p>
-            <div className="mt-auto space-y-2">
-              {bms.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => handleLogin(u)}
-                  className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-left text-xs transition hover:border-[#5B5FC7]/50 hover:bg-[#EEF2FF]/60"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 font-bold text-indigo-600">
-                      {getInitials(u.name)}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-900">{u.name}</p>
-                      <p className="font-mono text-[10px] text-slate-500">
-                        {u.editorId} • {u.managedShowIds?.length || 0} Shows
-                      </p>
-                    </div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-slate-400" />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Video Editor */}
-          <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex items-center gap-2 text-emerald-600">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50">
-                <Video className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold uppercase tracking-wider">
-                Video Editor
-              </span>
-            </div>
-            <p className="mb-4 text-xs text-slate-500">
-              Daily Tasks Kanban board, Teams presence status, GitHub work
-              history tiles, and 1-click EOD.
-            </p>
-            <div className="mt-auto max-h-56 space-y-2 overflow-y-auto pr-1">
-              {editors.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => handleLogin(u)}
-                  className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-left text-xs transition hover:border-emerald-400 hover:bg-emerald-50/50"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="relative flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 font-bold text-emerald-700">
-                      {getInitials(u.name)}
-                      <span
-                        className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${getPresenceDot(
-                          u.presenceStatus
-                        )}`}
-                      />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-900">{u.name}</p>
-                      <p className="font-mono text-[10px] text-slate-500">
-                        {u.editorId} • Target {u.dailyCapacity.toFixed(1)}/day
-                      </p>
-                    </div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-slate-400" />
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
+
+        <p className="mt-6 text-center text-[11px] text-slate-400">
+          Apex Studio OS • Role-Isolated Production Workspace
+        </p>
       </div>
     </div>
   );

@@ -10,10 +10,11 @@ import {
   UserProfile,
 } from "@/types/apex";
 import { getInitials, getPresenceDot } from "@/components/AppShell";
+import { computeStudioTat } from "@/lib/tat";
 import {
   Activity,
   BarChart3,
-  CheckCircle2,
+  Clock,
   Flag,
   Layers,
   UploadCloud,
@@ -44,6 +45,7 @@ export function AnalyticsDashboard({
   const unassignedCount = episodes.filter((e) => !e.edit1EditorId).length;
   const overallCompletionPct =
     totalEpisodes > 0 ? Math.round((uploadedCount / totalEpisodes) * 100) : 0;
+  const tat = computeStudioTat(episodes);
 
   const getUserName = (id: string | null) => {
     if (!id) return "—";
@@ -99,14 +101,17 @@ export function AnalyticsDashboard({
 
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>EOD Logs Today</span>
-            <CheckCircle2 className="h-4 w-4 text-sky-500" />
+            <span>Studio TAT & SLA</span>
+            <Clock className="h-4 w-4 text-amber-500" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-sky-600">
-            {eodSubmissions.length}
+          <p className="mt-2 text-lg font-bold text-slate-900">
+            {tat.avgEditHours !== null ? `${tat.avgEditHours}h` : "—"}{" "}
+            <span className="text-xs font-normal text-slate-400">edit</span>{" "}
+            / {tat.avgQcHours !== null ? `${tat.avgQcHours}h` : "—"}{" "}
+            <span className="text-xs font-normal text-slate-400">QC</span>
           </p>
-          <p className="mt-1 text-xs text-slate-400">
-            Auto-compiled reports
+          <p className="mt-1 text-xs text-rose-600">
+            {tat.overdueCount} episode(s) aged &gt; 24h • {eodSubmissions.length} EODs
           </p>
         </div>
       </div>

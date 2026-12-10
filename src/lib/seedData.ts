@@ -1,8 +1,10 @@
 import {
   AppNotification,
+  EpisodeComment,
   EpisodeTask,
   ShowTab,
   TaskEvent,
+  TaskRequest,
   UserProfile,
 } from "@/types/apex";
 
@@ -151,6 +153,10 @@ function daysAgoDate(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() - days);
   return d.toISOString().slice(0, 10);
+}
+
+function hoursAgoIso(hours: number): string {
+  return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 }
 
 const todayStr = daysAgoDate(0);
@@ -348,6 +354,7 @@ export const SEED_EPISODES: EpisodeTask[] = [
     rev2LinkColor: "NONE",
     uploadStatus: "PENDING",
     uploadedById: null,
+    assignedAt: hoursAgoIso(28),
     updatedAt: nowIso,
     lastSyncedAt: nowIso,
   },
@@ -379,6 +386,7 @@ export const SEED_EPISODES: EpisodeTask[] = [
     rev2LinkColor: "NONE",
     uploadStatus: "PENDING",
     uploadedById: null,
+    assignedAt: hoursAgoIso(15),
     updatedAt: nowIso,
     lastSyncedAt: nowIso,
   },
@@ -644,5 +652,50 @@ export const SEED_EVENTS: TaskEvent[] = [
     eventType: "assigned",
     summary: "Assigned Revision 1 (0.5 slot) to Pankaj (ED-01)",
     createdAt: nowIso,
+  },
+];
+
+export const SEED_COMMENTS: EpisodeComment[] = [
+  {
+    id: "c-1",
+    episodeId: "ep-218",
+    authorId: "u-bm",
+    authorName: "Akanksha",
+    authorRole: "bm",
+    timestampTag: "01:42",
+    message: "Background score spikes slightly over dialogue — please duck by -4dB.",
+    createdAt: hoursAgoIso(3),
+  },
+  {
+    id: "c-2",
+    episodeId: "ep-218",
+    authorId: "u-pankaj",
+    authorName: "Pankaj",
+    authorRole: "editor",
+    timestampTag: "01:42",
+    message: "Got it, fixing the audio mix and re-exporting shortly.",
+    createdAt: hoursAgoIso(1),
+  },
+  {
+    id: "c-3",
+    episodeId: "ep-216",
+    authorId: "u-ayush",
+    authorName: "Ayush",
+    authorRole: "editor",
+    timestampTag: "04:20",
+    message: "Raw video audio drifts out of sync after 04:20 and B-roll folder is empty.",
+    createdAt: hoursAgoIso(2),
+  },
+];
+
+export const SEED_TASK_REQUESTS: TaskRequest[] = [
+  {
+    id: "req-1",
+    editorId: "u-joy",
+    editorName: "Joy",
+    editorTag: "ED-05",
+    note: "Finished morning uploads, available for 1st Edit or Revisions!",
+    status: "pending",
+    createdAt: hoursAgoIso(1),
   },
 ];

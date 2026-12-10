@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useApexStore } from "@/context/ApexStoreContext";
+import { WorkspaceSkeleton } from "@/components/WorkspaceSkeleton";
 import { PresenceStatus, UserRole } from "@/types/apex";
 import {
   BarChart3,
@@ -178,11 +179,7 @@ export function AppShell({
   }, [pathname]);
 
   if (!hydrated || !currentUser) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F6FA] text-xs text-slate-500">
-        Loading Apex Studio OS...
-      </div>
-    );
+    return <WorkspaceSkeleton />;
   }
 
   const isAuthorized = allowedRoles.includes(currentUser.role);
@@ -527,8 +524,8 @@ export function AppShell({
           <main
             className={
               fullBleed
-                ? "flex min-h-0 flex-1 flex-col overflow-hidden pb-14 md:pb-0"
-                : "flex-1 p-4 pb-20 sm:p-6 md:pb-6"
+                ? "animate-fade-in flex min-h-0 flex-1 flex-col overflow-hidden pb-14 md:pb-0"
+                : "animate-fade-in flex-1 p-4 pb-20 sm:p-6 md:pb-6"
             }
           >
             {children}

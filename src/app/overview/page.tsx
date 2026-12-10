@@ -7,8 +7,10 @@ import { useApexStore } from "@/context/ApexStoreContext";
 import {
   AlertTriangle,
   ArrowRight,
+  CheckCircle2,
   FileSpreadsheet,
   Flag,
+  Hand,
 } from "lucide-react";
 
 const PRESENCE_RANK: Record<string, number> = {
@@ -19,7 +21,16 @@ const PRESENCE_RANK: Record<string, number> = {
 };
 
 export default function OverviewPage() {
-  const { currentUser, authorizedShows, episodes, bandwidths } = useApexStore();
+  const {
+    currentUser,
+    authorizedShows,
+    episodes,
+    bandwidths,
+    taskRequests,
+    fulfillTaskRequest,
+  } = useApexStore();
+  const [requestToast, setRequestToast] = useState<string>("");
+  const pendingRequests = taskRequests.filter((r) => r.status === "pending");
   const [sortMode, setSortMode] = useState<"AVAILABLE" | "LOAD" | "NAME">(
     "AVAILABLE"
   );
@@ -223,6 +234,56 @@ export default function OverviewPage() {
             })}
           </div>
         </div>
+
+        {/* Pending Editor Task Requests (Replaces WhatsApp "Task Chahiye") */}
+        {(pendingRequests.length > 0 || requestToast) && (
+          <div className="rounded-2xl border border-[#5B5FC7]/25 bg-[#EEF2FF]/60 p-4 shadow-xs">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="flex items-center gap-2 text-xs font-bold text-[#5B5FC7]">
+                <Hand className="h-4 w-4" />
+                Editors Requesting Next Task ({pendingRequests.length})
+              </span>
+              {requestToast && (
+                <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> {requestToast}
+                </span>
+              )}
+            </div>
+            {pendingRequests.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {pendingRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-900">
+                        {req.editorName}
+                      </span>{" "}
+                      <span className="font-mono text-[10px] text-slate-400">
+                        ({req.editorTag})
+                      </span>
+                      {req.note && (
+                        <p className="text-[11px] text-slate-500">{req.note}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = fulfillTaskRequest(req.id);
+                        setRequestToast(res.message);
+                        setTimeout(() => setRequestToast(""), 4000);
+                      }}
+                      className="shrink-0 rounded-lg bg-[#5B5FC7] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4B4FB5]"
+                    >
+                      Assign Next EP
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Teams Admin Center 3-Column Health Row */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">

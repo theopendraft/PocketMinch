@@ -88,9 +88,36 @@ export interface EpisodeTask {
   uploadStatus: UploadStatus;
   uploadedById: string | null;
 
+  // Phase 2: SLA / TAT Timestamps
+  assignedAt?: string;
+  submittedAt?: string;
+  reviewedAt?: string;
+
   completedDate?: string; // YYYY-MM-DD for GitHub Activity Calendar & Date Picker
   updatedAt: string;
   lastSyncedAt?: string;
+}
+
+export interface EpisodeComment {
+  id: string;
+  episodeId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: UserRole;
+  timestampTag?: string; // e.g., "02:14"
+  message: string;
+  createdAt: string;
+}
+
+export interface TaskRequest {
+  id: string;
+  editorId: string;
+  editorName: string;
+  editorTag: string;
+  note?: string;
+  status: "pending" | "fulfilled";
+  assignedEpSummary?: string;
+  createdAt: string;
 }
 
 export interface TaskEvent {

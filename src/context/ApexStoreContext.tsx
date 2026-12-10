@@ -5,24 +5,28 @@ import {
   AppNotification,
   EditorBandwidth,
   EodSubmission,
+  EpisodeComment,
   EpisodeTask,
   PipelineStage,
   PresenceStatus,
   ShowTab,
   TaskEvent,
+  TaskRequest,
   UserProfile,
   UserRole,
 } from "@/types/apex";
 import {
+  SEED_COMMENTS,
   SEED_EPISODES,
   SEED_EVENTS,
   SEED_NOTIFICATIONS,
   SEED_SHOWS,
+  SEED_TASK_REQUESTS,
   SEED_USERS,
 } from "@/lib/seedData";
 import { calculateEditorBandwidths } from "@/lib/bandwidth";
 
-const STORAGE_KEY = "apex_task_hub_state_v5";
+const STORAGE_KEY = "apex_task_hub_state_v6";
 
 interface ApexStoreContextValue {
   hydrated: boolean;
@@ -36,12 +40,21 @@ interface ApexStoreContextValue {
   myNotifications: AppNotification[];
   events: TaskEvent[];
   eodSubmissions: EodSubmission[];
+  comments: EpisodeComment[];
+  taskRequests: TaskRequest[];
+  brands: string[];
   syncStatus: string;
 
   // Auth & Presence
   loginAsUser: (userId: string) => void;
   logout: () => void;
   setMyPresence: (status: PresenceStatus) => void;
+
+  // Phase 2: Comments, Task Requests & Multi-Brand
+  addEpisodeComment: (episodeId: string, message: string, timestampTag?: string) => void;
+  requestNextTask: (note?: string) => void;
+  fulfillTaskRequest: (requestId: string) => { ok: boolean; message: string };
+  addBrand: (brandName: string) => void;
 
   // Admin Team Management
   addUser: (payload: {
@@ -117,6 +130,12 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>(SEED_NOTIFICATIONS);
   const [events, setEvents] = useState<TaskEvent[]>(SEED_EVENTS);
   const [eodSubmissions, setEodSubmissions] = useState<EodSubmission[]>([]);
+  const [comments, setComments] = useState<EpisodeComment[]>(SEED_COMMENTS);
+  const [taskRequests, setTaskRequests] =
+    useState<TaskRequest[]>(SEED_TASK_REQUESTS);
+  const [extraBrands, setExtraBrands] = useState<string[]>([
+    "Pocket — Apex Internal 2",
+  ]);
   const [syncStatus, setSyncStatus] = useState<string>("Synced with Apex Internal 2");
 
   useEffect(() => {
@@ -130,6 +149,9 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         if (parsed.notifications) setNotifications(parsed.notifications);
         if (parsed.events) setEvents(parsed.events);
         if (parsed.eodSubmissions) setEodSubmissions(parsed.eodSubmissions);
+        if (parsed.comments) setComments(parsed.comments);
+        if (parsed.taskRequests) setTaskRequests(parsed.taskRequests);
+        if (parsed.extraBrands) setExtraBrands(parsed.extraBrands);
         if (parsed.currentUserId) setCurrentUserId(parsed.currentUserId);
       }
     } catch {
@@ -152,12 +174,27 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
           notifications,
           events,
           eodSubmissions,
+          comments,
+          taskRequests,
+          extraBrands,
         })
       );
     } catch {
       // Ignore quota
     }
-  }, [hydrated, currentUserId, users, shows, episodes, notifications, events, eodSubmissions]);
+  }, [
+    hydrated,
+    currentUserId,
+    users,
+    shows,
+    episodes,
+    notifications,
+    events,
+    eodSubmissions,
+    comments,
+    taskRequests,
+    extraBrands,
+  ]);
 
   const currentUser = useMemo(
     () => users.find((u) => u.id === currentUserId) || null,
@@ -800,6 +837,126 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const brands = useMemo(() => {
+    const set = new Set<string>(extraBrands);
+    shows.forEach((s) => set.add(s.brandName));
+    return Array.from(set);
+  }, [extraBrands, shows]);
+
+  const addBrand = (brandName: string) => {
+    const clean = brandName.trim();
+    if (!clean) return;
+    setExtraBrands((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+  };
+
+  const addEpisodeComment = (
+    episodeId: string,
+    message: string,
+    timestampTag?: string
+  ) => {
+    if (!currentUser || !message.trim()) return;
+    const ep = episodes.find((e) => e.id === episodeId);
+    if (!ep) return;
+    const show = shows.find((s) => s.id === ep.showId);
+
+    const newComment: EpisodeComment = {
+      id: `c-${Date.now()}`,
+      episodeId,
+      authorId: currentUser.id,
+      authorName: currentUser.name,
+      authorRole: currentUser.role,
+      timestampTag: timestampTag?.trim() || undefined,
+      message: message.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    setComments((prev) => [...prev, newComment]);
+
+    // Notify the other party (BM <-> Editor)
+    if (currentUser.role === "editor" && show) {
+      pushNotification(
+        show.ownerBmId,
+        "qc_remark",
+        `New Comment — ${show.tabName} EP ${ep.epNo}`,
+        `${currentUser.name}: "${newComment.message}"`,
+        ep.id
+      );
+    } else if (ep.edit1EditorId && ep.edit1EditorId !== currentUser.id) {
+      pushNotification(
+        ep.edit1EditorId,
+        "qc_remark",
+        `Comment on EP ${ep.epNo}${newComment.timestampTag ? ` (${newComment.timestampTag})` : ""}`,
+        `${currentUser.name}: "${newComment.message}"`,
+        ep.id
+      );
+    }
+  };
+
+  const requestNextTask = (note?: string) => {
+    if (!currentUser || currentUser.role !== "editor") return;
+    const req: TaskRequest = {
+      id: `req-${Date.now()}`,
+      editorId: currentUser.id,
+      editorName: currentUser.name,
+      editorTag: currentUser.editorId,
+      note: note?.trim() || "Available for next episode!",
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+    setTaskRequests((prev) => [req, ...prev]);
+
+    users
+      .filter((u) => u.role === "bm" || u.role === "admin")
+      .forEach((mgr) =>
+        pushNotification(
+          mgr.id,
+          "assigned",
+          `Task Requested — ${currentUser.name} (${currentUser.editorId})`,
+          `${currentUser.name} is ready for work: "${req.note}"`
+        )
+      );
+  };
+
+  const fulfillTaskRequest = (
+    requestId: string
+  ): { ok: boolean; message: string } => {
+    if (!currentUser || currentUser.role === "editor") {
+      return { ok: false, message: "Only BMs/Admins can fulfill task requests." };
+    }
+    const req = taskRequests.find((r) => r.id === requestId);
+    if (!req) return { ok: false, message: "Request not found." };
+
+    const authShowIds = new Set(authorizedShows.map((s) => s.id));
+    const nextUnassigned = episodes.find(
+      (e) => authShowIds.has(e.showId) && !e.edit1EditorId
+    );
+    if (!nextUnassigned) {
+      return {
+        ok: false,
+        message: "No unassigned episodes left in your authorized shows.",
+      };
+    }
+
+    const showName =
+      shows.find((s) => s.id === nextUnassigned.showId)?.tabName || "Show";
+    assignEditor(nextUnassigned.id, "edit1", req.editorId, true);
+
+    setTaskRequests((prev) =>
+      prev.map((r) =>
+        r.id === requestId
+          ? {
+              ...r,
+              status: "fulfilled",
+              assignedEpSummary: `${showName} EP ${nextUnassigned.epNo}`,
+            }
+          : r
+      )
+    );
+    return {
+      ok: true,
+      message: `Assigned ${showName} EP ${nextUnassigned.epNo} to ${req.editorName}.`,
+    };
+  };
+
   const resetDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
     setUsers(SEED_USERS);
@@ -808,6 +965,9 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     setNotifications(SEED_NOTIFICATIONS);
     setEvents(SEED_EVENTS);
     setEodSubmissions([]);
+    setComments(SEED_COMMENTS);
+    setTaskRequests(SEED_TASK_REQUESTS);
+    setExtraBrands(["Pocket — Apex Internal 2"]);
   };
 
   return (
@@ -824,10 +984,17 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         myNotifications,
         events,
         eodSubmissions,
+        comments,
+        taskRequests,
+        brands,
         syncStatus,
         loginAsUser,
         logout,
         setMyPresence,
+        addEpisodeComment,
+        requestNextTask,
+        fulfillTaskRequest,
+        addBrand,
         addUser,
         updateUser,
         addShowTab,

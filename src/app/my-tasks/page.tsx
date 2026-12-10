@@ -2,16 +2,21 @@
 
 import React, { useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { EpisodeDrawer } from "@/components/EpisodeDrawer";
 import { useApexStore } from "@/context/ApexStoreContext";
+import { getAgingBadge } from "@/lib/tat";
 import { EpisodeTask } from "@/types/apex";
 import {
   CheckCircle2,
+  Clock,
   ExternalLink,
   Flag,
   GripVertical,
+  Hand,
   Kanban,
   Link2,
   List,
+  MessageSquare,
   PauseCircle,
   PlayCircle,
 } from "lucide-react";
@@ -28,12 +33,21 @@ interface QueueItem {
 type ColumnKey = "TODO" | "IN_PROGRESS" | "PAUSED_FLAG" | "DONE";
 
 export default function MyTasksPage() {
-  const { currentUser, episodes, shows, bandwidths, editorUpdateMyTask } =
-    useApexStore();
+  const {
+    currentUser,
+    episodes,
+    shows,
+    comments,
+    bandwidths,
+    editorUpdateMyTask,
+    requestNextTask,
+  } = useApexStore();
   const [layout, setLayout] = useState<"BOARD" | "LIST">("BOARD");
   const [linkDrafts, setLinkDrafts] = useState<Record<string, string>>({});
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<ColumnKey | null>(null);
+  const [drawerEpisodeId, setDrawerEpisodeId] = useState<string | null>(null);
+  const [requestedBanner, setRequestedBanner] = useState(false);
   const [flagModal, setFlagModal] = useState<{
     episodeId: string;
     epNo: string;
@@ -239,10 +253,37 @@ export default function MyTasksPage() {
             >
               {stageLabel}
             </span>
+            {(() => {
+              const aging = getAgingBadge(item.ep);
+              if (!aging) return null;
+              return (
+                <span
+                  className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                    aging.severity === "red"
+                      ? "bg-rose-50 text-rose-600"
+                      : "bg-amber-50 text-amber-700"
+                  }`}
+                >
+                  <Clock className="h-2.5 w-2.5" />
+                  {aging.label}
+                </span>
+              );
+            })()}
           </div>
-          <span className="font-mono text-[11px] text-slate-400">
-            #{item.ep.taskId}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setDrawerEpisodeId(item.ep.id)}
+              className="flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 hover:bg-[#EEF2FF] hover:text-[#5B5FC7]"
+              title="Open Episode QC Thread"
+            >
+              <MessageSquare className="h-3 w-3" />
+              {comments.filter((c) => c.episodeId === item.ep.id).length}
+            </button>
+            <span className="font-mono text-[11px] text-slate-400">
+              #{item.ep.taskId}
+            </span>
+          </div>
         </div>
 
         <h3 className="mt-2.5 text-sm font-bold text-slate-900">
@@ -361,6 +402,23 @@ export default function MyTasksPage() {
       allowedRoles={["editor"]}
       headerRight={
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              requestNextTask();
+              setRequestedBanner(true);
+              setTimeout(() => setRequestedBanner(false), 3000);
+            }}
+            className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-xs transition ${
+              requestedBanner
+                ? "bg-emerald-600 text-white"
+                : "bg-[#5B5FC7] text-white hover:bg-[#4B4FB5]"
+            }`}
+          >
+            <Hand className="h-3.5 w-3.5" />
+            {requestedBanner ? "BM Notified!" : "Request Task"}
+          </button>
+
           {myBandwidth && (
             <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs">
               <span className="hidden text-slate-500 sm:inline">Daily Target:</span>
@@ -511,6 +569,10 @@ export default function MyTasksPage() {
           </div>
         </div>
       )}
+      <EpisodeDrawer
+        episodeId={drawerEpisodeId}
+        onClose={() => setDrawerEpisodeId(null)}
+      />
     </AppShell>
   );
 }
