@@ -93,6 +93,14 @@ export async function GET() {
     const episodes: EpisodeTask[] = [];
     const defaultBmId = users.find((u) => u.role === "bm")?.id || "u-bm";
 
+    const prevEpisodes: EpisodeTask[] = Array.isArray(prevState.episodes)
+      ? (prevState.episodes as EpisodeTask[])
+      : [];
+    const prevByKey = new Map<string, EpisodeTask>();
+    for (const pe of prevEpisodes) {
+      prevByKey.set(`${pe.showId}::${pe.taskId || pe.sheetRowNumber}`, pe);
+    }
+
     for (const tab of payload.tabs as Array<{
       tabName: string;
       rows: Array<Record<string, string | number>>;
@@ -109,6 +117,19 @@ export async function GET() {
       });
 
       for (const r of tab.rows) {
+        const key = `${showId}::${String(r.taskId || r.sheetRowNumber)}`;
+        const existingEp = prevByKey.get(key);
+        // Non-destructive merge: if this episode already exists in PocketMinch,
+        // keep all newer in-app edits and only backfill empty fields from Sheet!
+        if (existingEp) {
+          episodes.push({
+            ...existingEp,
+            rawVideoUrl: existingEp.rawVideoUrl || String(r.rawVideoUrl || ""),
+            scriptUrl: existingEp.scriptUrl || String(r.scriptUrl || ""),
+          });
+          continue;
+        }
+
         const edit1User = matchUser(String(r.edit1Editor || ""));
         const rev1User = matchUser(String(r.rev1Editor || ""));
         const rev2User = matchUser(String(r.rev2Editor || ""));

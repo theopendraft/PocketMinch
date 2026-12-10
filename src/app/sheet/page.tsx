@@ -21,9 +21,11 @@ import {
   ClipboardPaste,
   Clock,
   Copy,
+  Download,
   ExternalLink,
   Gauge,
   Layers,
+  Menu,
   MessageSquare,
   Plus,
   RefreshCw,
@@ -155,6 +157,90 @@ export default function ProductionSheetPage() {
   const [newBrandName, setNewBrandName] = useState("");
   const [pullingSheet, setPullingSheet] = useState(false);
   const [pullStatusMsg, setPullStatusMsg] = useState("");
+  const [tabMenuOpen, setTabMenuOpen] = useState(false);
+  const [hiddenShowIds, setHiddenShowIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem("pocketminch_hidden_shows");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const toggleShowVisibility = (showId: string) => {
+    setHiddenShowIds((prev) => {
+      const next = prev.includes(showId)
+        ? prev.filter((id) => id !== showId)
+        : [...prev, showId];
+      try {
+        localStorage.setItem("pocketminch_hidden_shows", JSON.stringify(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+  };
+
+  const formatMemberOption = (u: {
+    name: string;
+    editorId: string;
+    seniority?: "Senior" | "Junior";
+  }) =>
+    u.seniority === "Junior"
+      ? `${u.name} · Jr (${u.editorId})`
+      : `${u.name} (${u.editorId})`;
+
+  const handleExportActiveCsv = () => {
+    const activeShow = authorizedShows.find((s) => s.id === activeShowId);
+    const rows = episodes.filter((e) => e.showId === activeShowId);
+    const getName = (id: string | null) =>
+      users.find((u) => u.id === id)?.name || "";
+    const headers = [
+      "EP NO",
+      "Task Id",
+      "Remarks",
+      "Raw video",
+      "Script",
+      "QC By",
+      "1st Editor",
+      "Edit status",
+      "1st Links",
+      "1st Final QC",
+      "Rev1 Editor",
+      "Changes link",
+      "Rev2 Editor",
+      "Upload status",
+      "Uploaded by",
+    ];
+    const csvRows = rows.map((e) => [
+      e.epNo,
+      e.taskId,
+      e.remarks,
+      e.rawVideoUrl,
+      e.scriptUrl,
+      getName(e.qcEditorId || null) || e.initialQcBy,
+      getName(e.edit1EditorId),
+      e.edit1Status,
+      e.edit1Link,
+      e.qc1By,
+      getName(e.rev1EditorId),
+      e.rev1Link,
+      getName(e.rev2EditorId),
+      e.uploadStatus,
+      getName(e.uploadedById),
+    ]);
+    const csv = [headers, ...csvRows]
+      .map((r) => r.map((c) => `"${String(c || "").replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${activeShow?.tabName || "PocketMinch_Sheet"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handlePullFromGoogleSheet = async () => {
     setPullingSheet(true);
@@ -200,6 +286,11 @@ export default function ProductionSheetPage() {
         ? authorizedShows
         : authorizedShows.filter((s) => s.brandName === activeBrand),
     [authorizedShows, activeBrand]
+  );
+
+  const visibleTabShows = useMemo(
+    () => brandShows.filter((s) => !hiddenShowIds.includes(s.id)),
+    [brandShows, hiddenShowIds]
   );
 
   useEffect(() => {
@@ -465,6 +556,11 @@ export default function ProductionSheetPage() {
                   )}`}
                 />
                 <span className="font-semibold">{b.editor.name}</span>
+                {b.editor.seniority === "Junior" && (
+                  <span className="rounded bg-amber-100 px-1 py-0.2 text-[9px] font-bold text-amber-800">
+                    Jr
+                  </span>
+                )}
                 <span className="font-mono text-[11px] font-bold">
                   {b.totalDailyLoad.toFixed(1)}/{b.capacity.toFixed(1)}
                 </span>
@@ -542,15 +638,24 @@ export default function ProductionSheetPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={handleExportActiveCsv}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            title="Download active show tab as CSV for Excel / Google Sheets"
+          >
+            <Download className="h-3.5 w-3.5 text-[#5B5FC7]" />
+            Export CSV
+          </button>
+          <button
+            type="button"
             onClick={handlePullFromGoogleSheet}
             disabled={pullingSheet}
             className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
-            title="Pull all tabs and rows from your live Google Sheet into PocketMinch"
+            title="Safely merge new rows from linked Google Sheet without overwriting app edits"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${pullingSheet ? "animate-spin" : ""}`}
             />
-            {pullingSheet ? "Syncing..." : "Pull Google Sheet"}
+            {pullingSheet ? "Syncing..." : "Merge Sheet"}
           </button>
           {pullStatusMsg && (
             <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
@@ -646,7 +751,7 @@ export default function ProductionSheetPage() {
                   F · QC Assign (0.5)
                 </th>
                 <th className="border-r border-slate-200 bg-[#EEF2FF]/70 px-3 py-2 text-[#5B5FC7]">
-                  H · 1st Editor (1.0)
+                  H · 1st Editor (0.5)
                 </th>
                 <th className="border-r border-slate-200 bg-[#EEF2FF]/70 px-3 py-2 text-[#5B5FC7]">
                   I · Edit Status
@@ -857,7 +962,7 @@ export default function ProductionSheetPage() {
                         <option value="">— Unassigned —</option>
                         {editors.map((ed) => (
                           <option key={ed.id} value={ed.id}>
-                            {ed.name} ({ed.editorId})
+                            {formatMemberOption(ed)}
                           </option>
                         ))}
                       </select>
@@ -1021,7 +1126,7 @@ export default function ProductionSheetPage() {
                         <option value="">— None —</option>
                         {editors.map((ed) => (
                           <option key={ed.id} value={ed.id}>
-                            {ed.name} ({ed.editorId})
+                            {formatMemberOption(ed)}
                           </option>
                         ))}
                       </select>
@@ -1079,7 +1184,7 @@ export default function ProductionSheetPage() {
                         <option value="">— None —</option>
                         {editors.map((ed) => (
                           <option key={ed.id} value={ed.id}>
-                            {ed.name} ({ed.editorId})
+                            {formatMemberOption(ed)}
                           </option>
                         ))}
                       </select>
@@ -1146,8 +1251,72 @@ export default function ProductionSheetPage() {
         )}
       </div>
 
-      {/* Authentic Google Sheets Bottom Show Tabs Bar */}
-      <div className="flex items-center gap-1 overflow-x-auto border-t border-slate-200 bg-[#F8F9FA] px-3 py-2">
+      {/* Permanently Frozen Google Sheets Bottom Show Tabs Bar + Hamburger Visibility Menu */}
+      <div className="relative z-20 flex shrink-0 items-center gap-1 border-t border-slate-200 bg-[#F8F9FA] px-3 py-2 shadow-[0_-2px_8px_rgba(15,23,42,0.04)]">
+        {/* Hamburger Menu: Check/Uncheck Show Tab Visibility */}
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setTabMenuOpen((v) => !v)}
+            className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+              tabMenuOpen
+                ? "border-[#5B5FC7] bg-[#EEF2FF] text-[#5B5FC7]"
+                : "border-slate-300 bg-white text-slate-700 hover:border-[#5B5FC7]"
+            }`}
+            title="Show / Hide tabs in bottom bar"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+
+          {tabMenuOpen && (
+            <div className="absolute bottom-10 left-0 z-40 w-72 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
+              <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
+                <span className="text-xs font-bold text-slate-900">
+                  Show Tabs ({visibleTabShows.length}/{brandShows.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHiddenShowIds([]);
+                    localStorage.removeItem("pocketminch_hidden_shows");
+                  }}
+                  className="text-[11px] font-semibold text-[#5B5FC7] hover:underline"
+                >
+                  Show All
+                </button>
+              </div>
+              <div className="max-h-64 space-y-1 overflow-y-auto pr-1">
+                {brandShows.map((s) => {
+                  const checked = !hiddenShowIds.includes(s.id);
+                  const eps = episodes.filter((e) => e.showId === s.id);
+                  const up = eps.filter((e) => e.uploadStatus === "YES").length;
+                  return (
+                    <label
+                      key={s.id}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-50"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleShowVisibility(s.id)}
+                          className="rounded border-slate-300 text-[#5B5FC7]"
+                        />
+                        <span className="truncate font-medium text-slate-800">
+                          {s.tabName}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                        {up}/{eps.length}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={() => setNewShowModalOpen(true)}
@@ -1157,52 +1326,55 @@ export default function ProductionSheetPage() {
           New Show
         </button>
 
-        <div className="mx-1 h-4 w-px bg-slate-300" />
+        <div className="mx-1 h-4 w-px shrink-0 bg-slate-300" />
 
-        {brandShows.map((show) => {
-          const active = show.id === activeShowId;
-          const showEps = episodes.filter((e) => e.showId === show.id);
-          const count = showEps.length;
-          const uploadedCount = showEps.filter((e) => e.uploadStatus === "YES").length;
-          const pct = count > 0 ? Math.round((uploadedCount / count) * 100) : 0;
-          const barColor =
-            pct === 0
-              ? "bg-slate-300"
-              : pct === 100
-              ? "bg-emerald-500"
-              : "bg-amber-400";
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          {visibleTabShows.map((show) => {
+            const active = show.id === activeShowId;
+            const showEps = episodes.filter((e) => e.showId === show.id);
+            const count = showEps.length;
+            const uploadedCount = showEps.filter(
+              (e) => e.uploadStatus === "YES"
+            ).length;
+            const pct = count > 0 ? Math.round((uploadedCount / count) * 100) : 0;
+            const barColor =
+              pct === 0
+                ? "bg-slate-300"
+                : pct === 100
+                ? "bg-emerald-500"
+                : "bg-amber-400";
 
-          return (
-            <button
-              key={show.id}
-              type="button"
-              onClick={() => {
-                setActiveShowId(show.id);
-                setSelectedIds([]);
-              }}
-              title={`${show.tabName}: ${uploadedCount}/${count} uploaded (${pct}%)`}
-              className={`relative flex shrink-0 flex-col overflow-hidden rounded-lg px-3 pb-2 pt-1.5 text-xs font-semibold transition ${
-                active
-                  ? "bg-white text-[#5B5FC7] shadow-xs ring-1 ring-slate-200"
-                  : "text-slate-600 hover:bg-slate-200/60"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <span>{show.tabName}</span>
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
-                  {uploadedCount}/{count}
-                </span>
-              </div>
-              {/* Show Progress Bar at bottom of tab (Gray -> Yellow -> Green) */}
-              <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-200/90">
-                <div
-                  className={`h-full transition-all duration-300 ${barColor}`}
-                  style={{ width: `${Math.max(pct, pct === 0 ? 100 : pct)}%` }}
-                />
-              </div>
-            </button>
-          );
-        })}
+            return (
+              <button
+                key={show.id}
+                type="button"
+                onClick={() => {
+                  setActiveShowId(show.id);
+                  setSelectedIds([]);
+                }}
+                title={`${show.tabName}: ${uploadedCount}/${count} uploaded (${pct}%)`}
+                className={`relative flex shrink-0 flex-col overflow-hidden rounded-lg px-3 pb-2 pt-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "bg-white text-[#5B5FC7] shadow-xs ring-1 ring-slate-200"
+                    : "text-slate-600 hover:bg-slate-200/60"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span>{show.tabName}</span>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+                    {uploadedCount}/{count}
+                  </span>
+                </div>
+                <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-200/90">
+                  <div
+                    className={`h-full transition-all duration-300 ${barColor}`}
+                    style={{ width: `${Math.max(pct, pct === 0 ? 100 : pct)}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Modal 1: Bulk Paste */}

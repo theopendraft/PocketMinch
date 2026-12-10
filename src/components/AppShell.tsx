@@ -56,7 +56,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/my-tasks",
     section: "Personal",
     icon: Video,
-    roles: ["editor"],
+    roles: ["editor", "bm", "admin"],
   },
   {
     label: "My Work History",
@@ -247,7 +247,11 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-clip bg-[#F5F6FA] text-slate-900">
+    <div
+      className={`flex w-full overflow-x-clip bg-[#F5F6FA] text-slate-900 ${
+        fullBleed ? "h-dvh overflow-hidden" : "min-h-screen"
+      }`}
+    >
       {/* Desktop Left Sidebar (hidden on mobile) */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200/90 bg-white md:flex">
         <div className="flex h-14 items-center gap-2.5 border-b border-slate-100 px-4">
@@ -305,7 +309,11 @@ export function AppShell({
       )}
 
       {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${
+          fullBleed ? "h-full overflow-hidden" : ""
+        }`}
+      >
         {/* Top Header */}
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-3 backdrop-blur-md sm:gap-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">

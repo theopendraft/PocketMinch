@@ -210,8 +210,13 @@ export default function OverviewPage() {
                   </div>
 
                   <div className="text-center">
-                    <p className="text-[11px] font-semibold leading-tight text-slate-800">
-                      {b.editor.name}
+                    <p className="flex items-center justify-center gap-1 text-[11px] font-semibold leading-tight text-slate-800">
+                      <span>{b.editor.name}</span>
+                      {b.editor.seniority === "Junior" && (
+                        <span className="rounded bg-amber-100 px-1 py-0.5 text-[8px] font-bold leading-none text-amber-800">
+                          Jr
+                        </span>
+                      )}
                     </p>
                     <span
                       className={`mt-0.5 inline-block rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
