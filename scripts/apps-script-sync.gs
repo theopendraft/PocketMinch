@@ -14,8 +14,8 @@
  * ============================================================================
  */
 
-const APP_WEBHOOK_URL = "https://YOUR_APEX_APP_URL/api/sync/sheet-webhook";
-const WEBHOOK_SECRET = "apex-sync-secret-change-me";
+const APP_WEBHOOK_URL = "https://pocketiminch.vercel.app/api/sync/sheet-webhook";
+const WEBHOOK_SECRET = "apex-pocket-sync-2026-secure-key";
 
 // Exact column numbers (1-indexed) matching Apex Internal 2 (Cols A-S)
 const COLS = {

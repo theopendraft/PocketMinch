@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   AppNotification,
   EditorBandwidth,
@@ -136,8 +137,13 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
   const [extraBrands, setExtraBrands] = useState<string[]>([
     "Pocket — Apex Internal 2",
   ]);
-  const [syncStatus, setSyncStatus] = useState<string>("Synced with Apex Internal 2");
+  const [syncStatus, setSyncStatus] = useState<string>(
+    isSupabaseConfigured ? "Connecting to Supabase..." : "Local Demo Mode"
+  );
+  const isRemoteApplyingRef = useRef(false);
+  const clientIdRef = useRef(`c-${Math.random().toString(36).slice(2, 10)}`);
 
+  // 1. Load from localStorage first (instant paint), then hydrate & subscribe to Supabase Realtime
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -156,32 +162,149 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // Ignore corrupt storage
-    } finally {
-      setHydrated(true);
     }
+
+    if (!supabase) {
+      setHydrated(true);
+      return;
+    }
+
+    let cancelled = false;
+    const applyRemoteState = (remote: Record<string, unknown>) => {
+      if (!remote || remote._sender === clientIdRef.current) return;
+      isRemoteApplyingRef.current = true;
+      if (Array.isArray(remote.users)) setUsers(remote.users as UserProfile[]);
+      if (Array.isArray(remote.shows)) setShows(remote.shows as ShowTab[]);
+      if (Array.isArray(remote.episodes)) setEpisodes(remote.episodes as EpisodeTask[]);
+      if (Array.isArray(remote.notifications))
+        setNotifications(remote.notifications as AppNotification[]);
+      if (Array.isArray(remote.events)) setEvents(remote.events as TaskEvent[]);
+      if (Array.isArray(remote.eodSubmissions))
+        setEodSubmissions(remote.eodSubmissions as EodSubmission[]);
+      if (Array.isArray(remote.comments))
+        setComments(remote.comments as EpisodeComment[]);
+      if (Array.isArray(remote.taskRequests))
+        setTaskRequests(remote.taskRequests as TaskRequest[]);
+      if (Array.isArray(remote.extraBrands))
+        setExtraBrands(remote.extraBrands as string[]);
+      setTimeout(() => {
+        isRemoteApplyingRef.current = false;
+      }, 150);
+    };
+
+    // Fetch initial cloud state
+    supabase
+      .from("workspace_sync")
+      .select("state")
+      .eq("id", "apex-main")
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (!error && data?.state) {
+          applyRemoteState(data.state as Record<string, unknown>);
+          setSyncStatus("Live • Supabase Realtime");
+        } else {
+          setSyncStatus("Live • Supabase Ready");
+        }
+        setHydrated(true);
+      });
+
+    // Listen for Google OAuth session
+    supabase.auth.getSession().then(({ data }) => {
+      const email = data.session?.user?.email?.toLowerCase();
+      if (!email || cancelled) return;
+      setUsers((prev) => {
+        const existing = prev.find((u) => u.email.toLowerCase() === email);
+        if (existing) {
+          setCurrentUserId(existing.id);
+          return prev;
+        }
+        const newUser: UserProfile = {
+          id: `u-g-${Date.now()}`,
+          email,
+          name:
+            (data.session?.user?.user_metadata?.full_name as string) ||
+            email.split("@")[0],
+          editorId: `ED-${prev.length + 1}`,
+          sheetAlias: email.split("@")[0],
+          role: "editor",
+          dailyCapacity: 4.0,
+          presenceStatus: "available",
+          active: true,
+        };
+        setCurrentUserId(newUser.id);
+        return [...prev, newUser];
+      });
+    });
+
+    // Subscribe to Realtime changes across all connected devices
+    const channel = supabase
+      .channel("apex-workspace-live")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "workspace_sync",
+          filter: "id=eq.apex-main",
+        },
+        (payload) => {
+          const row = payload.new as { state?: Record<string, unknown> } | null;
+          if (row?.state) {
+            applyRemoteState(row.state);
+            setSyncStatus("Live • Synced just now");
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase?.removeChannel(channel);
+    };
   }, []);
 
+  // 2. Persist locally AND push debounced snapshot to Supabase Realtime
   useEffect(() => {
     if (!hydrated) return;
+    const snapshot = {
+      _sender: clientIdRef.current,
+      users,
+      shows,
+      episodes,
+      notifications,
+      events,
+      eodSubmissions,
+      comments,
+      taskRequests,
+      extraBrands,
+    };
+
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({
-          currentUserId,
-          users,
-          shows,
-          episodes,
-          notifications,
-          events,
-          eodSubmissions,
-          comments,
-          taskRequests,
-          extraBrands,
-        })
+        JSON.stringify({ ...snapshot, currentUserId })
       );
     } catch {
       // Ignore quota
     }
+
+    if (!supabase || isRemoteApplyingRef.current) return;
+
+    const timer = setTimeout(() => {
+      supabase
+        ?.from("workspace_sync")
+        .upsert({
+          id: "apex-main",
+          state: snapshot,
+          updated_at: new Date().toISOString(),
+        })
+        .then(({ error }) => {
+          if (!error) setSyncStatus("Live • Supabase Realtime");
+        });
+    }, 350);
+
+    return () => clearTimeout(timer);
   }, [
     hydrated,
     currentUserId,
@@ -290,7 +413,10 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loginAsUser = (userId: string) => setCurrentUserId(userId);
-  const logout = () => setCurrentUserId(null);
+  const logout = () => {
+    setCurrentUserId(null);
+    supabase?.auth.signOut();
+  };
 
   const setMyPresence = (status: PresenceStatus) => {
     if (!currentUser) return;
