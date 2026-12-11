@@ -19,11 +19,14 @@ import {
   AlertTriangle,
   Archive,
   Check,
+  ChevronDown,
   ClipboardPaste,
   Clock,
   Copy,
   Download,
+  Edit3,
   ExternalLink,
+  EyeOff,
   Gauge,
   Layers,
   Link2,
@@ -33,6 +36,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   Upload,
   Users,
   Wand2,
@@ -143,6 +147,10 @@ export default function ProductionSheetPage() {
     addBrand,
     addShowTab,
     updateShowPriority,
+    renameShowTab,
+    duplicateShowTab,
+    deleteShowTab,
+    reorderShowTabs,
     bulkAddEpisodes,
     assignEditor,
     bulkAssignEditor,
@@ -154,8 +162,53 @@ export default function ProductionSheetPage() {
     syncFromGoogleSheet,
   } = useApexStore();
 
-  const [activeBrand, setActiveBrand] = useState<string>("ALL");
-  const [activeShowId, setActiveShowId] = useState<string>("");
+  const [activeBrand, setActiveBrandState] = useState<string>(() => {
+    if (typeof window === "undefined") return "ALL";
+    try {
+      return localStorage.getItem("pocketminch_active_brand") || "ALL";
+    } catch {
+      return "ALL";
+    }
+  });
+  const [activeShowId, setActiveShowIdState] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem("pocketminch_active_show") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  const setActiveBrand = (val: string) => {
+    setActiveBrandState(val);
+    try {
+      localStorage.setItem("pocketminch_active_brand", val);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const setActiveShowId = (val: string) => {
+    setActiveShowIdState(val);
+    try {
+      localStorage.setItem("pocketminch_active_show", val);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  // Tab context menu (Rename / Duplicate / Hide / Delete) & Drag-and-Drop reorder
+  const [tabContextMenu, setTabContextMenu] = useState<{
+    showId: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [renamingTab, setRenamingTab] = useState<{
+    showId: string;
+    name: string;
+  } | null>(null);
+  const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
+  const [dragOverTabId, setDragOverTabId] = useState<string | null>(null);
   const [drawerEpisodeId, setDrawerEpisodeId] = useState<string | null>(null);
   const [autoAssignProposals, setAutoAssignProposals] = useState<
     AutoAssignProposal[] | null
@@ -1543,20 +1596,69 @@ export default function ProductionSheetPage() {
                 ? "bg-emerald-500"
                 : "bg-amber-400";
 
+            const openMenuAt = (el: HTMLElement) => {
+              const rect = el.getBoundingClientRect();
+              setTabContextMenu({
+                showId: show.id,
+                x: Math.min(rect.left, window.innerWidth - 190),
+                y: rect.top - 8,
+              });
+            };
+
             return (
-              <button
+              <div
                 key={show.id}
-                type="button"
-                onClick={() => {
-                  setActiveShowId(show.id);
-                  setSelectedIds([]);
+                draggable
+                onDragStart={(e) => {
+                  setDraggingTabId(show.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", show.id);
                 }}
-                title={`${show.tabName}: ${uploadedCount}/${count} uploaded (${pct}%)`}
-                className={`relative flex shrink-0 flex-col overflow-hidden rounded-lg px-3 pb-2 pt-1.5 text-xs font-semibold transition ${
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverTabId !== show.id) setDragOverTabId(show.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverTabId === show.id) setDragOverTabId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const sourceId =
+                    draggingTabId || e.dataTransfer.getData("text/plain");
+                  if (sourceId && sourceId !== show.id) {
+                    reorderShowTabs(sourceId, show.id);
+                  }
+                  setDraggingTabId(null);
+                  setDragOverTabId(null);
+                }}
+                onDragEnd={() => {
+                  setDraggingTabId(null);
+                  setDragOverTabId(null);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  openMenuAt(e.currentTarget);
+                }}
+                onClick={(e) => {
+                  if (active) {
+                    openMenuAt(e.currentTarget);
+                  } else {
+                    setActiveShowId(show.id);
+                    setSelectedIds([]);
+                    setTabContextMenu(null);
+                  }
+                }}
+                title={`${show.tabName}: ${uploadedCount}/${count} uploaded (${pct}%) • Drag left/right to reorder, click active tab or ▾ for options`}
+                className={`group relative flex shrink-0 cursor-grab select-none flex-col overflow-hidden rounded-lg px-3 pb-2 pt-1.5 text-xs font-semibold transition active:cursor-grabbing ${
                   active
                     ? "bg-white text-[#5B5FC7] shadow-xs ring-1 ring-slate-200"
                     : "text-slate-600 hover:bg-slate-200/60"
-                }`}
+                } ${
+                  dragOverTabId === show.id && draggingTabId !== show.id
+                    ? "ring-2 ring-[#5B5FC7]"
+                    : ""
+                } ${draggingTabId === show.id ? "opacity-50" : ""}`}
               >
                 <div className="flex items-center gap-1.5">
                   <span
@@ -1573,6 +1675,17 @@ export default function ProductionSheetPage() {
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
                     {uploadedCount}/{count}
                   </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openMenuAt(e.currentTarget.closest("div[draggable]") as HTMLElement || e.currentTarget);
+                    }}
+                    className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    title="Tab options (Rename, Duplicate, Hide, Delete)"
+                  >
+                    <ChevronDown className="h-3 w-3" />
+                  </button>
                 </div>
                 <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-200/90">
                   <div
@@ -1580,11 +1693,138 @@ export default function ProductionSheetPage() {
                     style={{ width: `${Math.max(pct, pct === 0 ? 100 : pct)}%` }}
                   />
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
       </div>
+
+      {/* Google-Sheets-Style Floating Tab Options Menu */}
+      {tabContextMenu && (() => {
+        const targetShow = authorizedShows.find(
+          (s) => s.id === tabContextMenu.showId
+        );
+        if (!targetShow) return null;
+        return (
+          <>
+            <div
+              className="fixed inset-0 z-40"
+              onClick={() => setTabContextMenu(null)}
+            />
+            <div
+              style={{
+                left: `${tabContextMenu.x}px`,
+                top: `${tabContextMenu.y}px`,
+                transform: "translateY(-100%)",
+              }}
+              className="fixed z-50 w-44 rounded-xl border border-slate-200 bg-white py-1.5 text-xs shadow-xl"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setRenamingTab({
+                    showId: targetShow.id,
+                    name: targetShow.tabName,
+                  });
+                  setTabContextMenu(null);
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Edit3 className="h-3.5 w-3.5 text-slate-400" />
+                Rename
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const copy = duplicateShowTab(targetShow.id);
+                  if (copy) setActiveShowId(copy.id);
+                  setTabContextMenu(null);
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Copy className="h-3.5 w-3.5 text-slate-400" />
+                Duplicate
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  toggleShowVisibility(targetShow.id);
+                  setTabContextMenu(null);
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <EyeOff className="h-3.5 w-3.5 text-slate-400" />
+                Hide sheet
+              </button>
+              <div className="my-1 border-t border-slate-100" />
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Delete tab "${targetShow.tabName}" and its episodes from PocketMinch?`
+                    )
+                  ) {
+                    deleteShowTab(targetShow.id);
+                    if (activeShowId === targetShow.id) setActiveShowId("");
+                  }
+                  setTabContextMenu(null);
+                }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-semibold text-rose-600 hover:bg-rose-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            </div>
+          </>
+        );
+      })()}
+
+      {/* Rename Tab Modal */}
+      {renamingTab && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs"
+          onClick={() => setRenamingTab(null)}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (renamingTab.name.trim()) {
+                renameShowTab(renamingTab.showId, renamingTab.name);
+              }
+              setRenamingTab(null);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+          >
+            <h3 className="text-sm font-bold text-slate-900">Rename Show Tab</h3>
+            <input
+              value={renamingTab.name}
+              onChange={(e) =>
+                setRenamingTab({ ...renamingTab, name: e.target.value })
+              }
+              className="mt-3 w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-2 text-xs text-slate-900 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+              autoFocus
+              required
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRenamingTab(null)}
+                className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-medium text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#5B5FC7] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4B4FB5]"
+              >
+                Save Name
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Modal 1: Bulk Paste */}
       {pasteModalOpen && (

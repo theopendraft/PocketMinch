@@ -66,6 +66,7 @@ interface ApexStoreContextValue {
     email: string;
     editorId: string;
     role: UserRole;
+    seniority?: "Senior" | "Junior";
     dailyCapacity: number;
     managedShowIds?: string[];
   }) => { ok: boolean; error?: string };
@@ -79,6 +80,10 @@ interface ApexStoreContextValue {
     priority?: ShowPriority
   ) => ShowTab | null;
   updateShowPriority: (showId: string, priority: ShowPriority) => void;
+  renameShowTab: (showId: string, newName: string) => void;
+  duplicateShowTab: (showId: string) => ShowTab | null;
+  deleteShowTab: (showId: string) => void;
+  reorderShowTabs: (sourceId: string, targetId: string) => void;
   bulkAddEpisodes: (
     showId: string,
     rows: Array<{
@@ -122,7 +127,7 @@ interface ApexStoreContextValue {
     link?: string,
     flagReason?: string
   ) => { ok: boolean; error?: string };
-  submitEod: (notes: string) => void;
+  submitEod: (notes: string, endShift?: boolean) => void;
 
   // Notifications & Sync
   connectGoogleSheet: (
@@ -654,6 +659,8 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       editorId: cleanId,
       sheetAlias: payload.name.trim(),
       role: payload.role,
+      seniority:
+        payload.role === "editor" ? payload.seniority || "Senior" : undefined,
       dailyCapacity: payload.role === "editor" ? payload.dailyCapacity : 0,
       presenceStatus: "available",
       managedShowIds: payload.role === "bm" ? payload.managedShowIds || [] : undefined,
@@ -741,6 +748,74 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const renameShowTab = (showId: string, newName: string) => {
+    const clean = newName.trim();
+    if (!currentUser || currentUser.role === "editor" || !clean) return;
+    setShows((prev) =>
+      prev.map((s) => (s.id === showId ? { ...s, tabName: clean } : s))
+    );
+  };
+
+  const duplicateShowTab = (showId: string): ShowTab | null => {
+    if (!currentUser || currentUser.role === "editor") return null;
+    const src = shows.find((s) => s.id === showId);
+    if (!src) return null;
+    const copyId = `show-${Date.now()}`;
+    const copyShow: ShowTab = {
+      ...src,
+      id: copyId,
+      tabName: `${src.tabName} (Copy)`,
+      sheetGid: undefined,
+    };
+    const srcEpisodes = episodes.filter((e) => e.showId === showId);
+    const now = new Date().toISOString();
+    const clonedEps: EpisodeTask[] = srcEpisodes.map((ep, idx) => ({
+      ...ep,
+      id: `ep-${Date.now()}-${idx}`,
+      showId: copyId,
+      updatedAt: now,
+    }));
+
+    setShows((prev) => {
+      const idx = prev.findIndex((s) => s.id === showId);
+      const next = [...prev];
+      next.splice(idx + 1, 0, copyShow);
+      return next;
+    });
+    if (clonedEps.length > 0) {
+      setEpisodes((prev) => [...prev, ...clonedEps]);
+    }
+    if (currentUser.role === "bm") {
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === currentUser.id
+            ? { ...u, managedShowIds: [...(u.managedShowIds || []), copyId] }
+            : u
+        )
+      );
+    }
+    return copyShow;
+  };
+
+  const deleteShowTab = (showId: string) => {
+    if (!currentUser || currentUser.role === "editor") return;
+    setShows((prev) => prev.filter((s) => s.id !== showId));
+    setEpisodes((prev) => prev.filter((e) => e.showId !== showId));
+  };
+
+  const reorderShowTabs = (sourceId: string, targetId: string) => {
+    if (sourceId === targetId) return;
+    setShows((prev) => {
+      const fromIdx = prev.findIndex((s) => s.id === sourceId);
+      const toIdx = prev.findIndex((s) => s.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  };
+
   const bulkAddEpisodes: ApexStoreContextValue["bulkAddEpisodes"] = (showId, rows) => {
     if (!currentUser || currentUser.role === "editor") return 0;
     const show = shows.find((s) => s.id === showId);
@@ -769,8 +844,8 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         epNo: r.epNo.trim(),
         taskId: r.taskId.trim(),
         remarks: matchedEditor ? "IN_PROGRESS" : "UNASSIGNED",
-        rawVideoUrl: r.rawVideoUrl?.trim() || `https://drive.google.com/raw/ep${r.epNo.trim()}`,
-        scriptUrl: r.scriptUrl?.trim() || `https://docs.google.com/script/ep${r.epNo.trim()}`,
+        rawVideoUrl: r.rawVideoUrl?.trim() || "",
+        scriptUrl: r.scriptUrl?.trim() || "",
         initialQcBy: "",
         qcEditorId: null,
         initialQcStatus: "Pending",
@@ -1224,8 +1299,9 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   };
 
-  const submitEod = (notes: string) => {
+  const submitEod = (notes: string, endShift = true) => {
     if (!currentUser) return;
+    const nowIso = new Date().toISOString();
     const myNameLower = currentUser.name.trim().toLowerCase();
 
     const edit1Completed = episodes.filter(
@@ -1293,6 +1369,15 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         (x) => !(x.editorId === currentUser.id && x.logDate === entry.logDate)
       ),
     ]);
+
+    // End shift resets today's completed count to 0 while keeping any unfinished/pending tasks in the stack!
+    if (endShift) {
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === currentUser.id ? { ...u, lastShiftEndedAt: nowIso } : u
+        )
+      );
+    }
 
     users
       .filter((u) => (u.role === "bm" || u.role === "admin") && u.id !== currentUser.id)
@@ -1514,6 +1599,10 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         updateUser,
         addShowTab,
         updateShowPriority,
+        renameShowTab,
+        duplicateShowTab,
+        deleteShowTab,
+        reorderShowTabs,
         bulkAddEpisodes,
         assignEditor,
         bulkAssignEditor,

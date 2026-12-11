@@ -218,20 +218,20 @@ export default function EodPage() {
             <button
               type="button"
               onClick={() => {
-                submitEod(notes);
+                submitEod(notes, true);
                 setNotes("");
                 setSubmittedBanner(true);
-                setTimeout(() => setSubmittedBanner(false), 3000);
+                setTimeout(() => setSubmittedBanner(false), 4000);
               }}
               className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#5B5FC7] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#4B4FB5]"
             >
-              <CheckCircle2 className="h-4 w-4" /> Submit EOD Report
+              <CheckCircle2 className="h-4 w-4" /> Submit EOD &amp; End Shift
             </button>
           </div>
 
           {submittedBanner && (
             <p className="mt-2.5 text-xs font-semibold text-emerald-600">
-              EOD report submitted! Visible to authorized managers &amp; Admins.
+              EOD submitted &amp; shift ended! Completed daily count reset to 0 (any pending tasks stay in your stack).
             </p>
           )}
         </div>

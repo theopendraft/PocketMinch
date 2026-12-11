@@ -13,20 +13,33 @@ export default function TeamManagementPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [editorId, setEditorId] = useState("");
-  const [role, setRole] = useState<UserRole>("editor");
-  const [dailyCapacity, setDailyCapacity] = useState("4.0");
+  const [roleChoice, setRoleChoice] = useState<
+    "editor_senior" | "editor_junior" | "bm" | "admin"
+  >("editor_senior");
+  const [dailyCapacity, setDailyCapacity] = useState("7.0");
   const [managedShowIds, setManagedShowIds] = useState<string[]>([]);
   const [error, setError] = useState("");
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const mappedRole: UserRole =
+      roleChoice === "editor_senior" || roleChoice === "editor_junior"
+        ? "editor"
+        : roleChoice;
+    const mappedSeniority =
+      roleChoice === "editor_junior"
+        ? "Junior"
+        : roleChoice === "editor_senior"
+        ? "Senior"
+        : undefined;
     const res = addUser({
       name,
       email,
       editorId,
-      role,
-      dailyCapacity: parseFloat(dailyCapacity) || 4.0,
+      role: mappedRole,
+      seniority: mappedSeniority,
+      dailyCapacity: parseFloat(dailyCapacity) || 7.0,
       managedShowIds,
     });
     if (!res.ok) {
@@ -36,8 +49,8 @@ export default function TeamManagementPage() {
     setName("");
     setEmail("");
     setEditorId("");
-    setRole("editor");
-    setDailyCapacity("4.0");
+    setRoleChoice("editor_senior");
+    setDailyCapacity("7.0");
     setManagedShowIds([]);
     setModalOpen(false);
   };
@@ -132,17 +145,34 @@ export default function TeamManagementPage() {
                     </button>
                   </div>
 
-                  {/* Role Dropdown */}
+                  {/* Role Dropdown (including Jr. Video Editor) */}
                   <div className="mt-4 flex items-center justify-between gap-2 text-xs">
                     <span className="text-slate-500">Role</span>
                     <select
-                      value={u.role}
-                      onChange={(e) =>
-                        updateUser(u.id, { role: e.target.value as UserRole })
+                      value={
+                        u.role === "editor"
+                          ? u.seniority === "Junior"
+                            ? "editor_junior"
+                            : "editor_senior"
+                          : u.role
                       }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "editor_junior") {
+                          updateUser(u.id, { role: "editor", seniority: "Junior" });
+                        } else if (val === "editor_senior") {
+                          updateUser(u.id, { role: "editor", seniority: "Senior" });
+                        } else {
+                          updateUser(u.id, {
+                            role: val as UserRole,
+                            seniority: undefined,
+                          });
+                        }
+                      }}
                       className="rounded-lg border border-slate-200 bg-[#F8F9FC] px-2.5 py-1 text-xs font-medium text-slate-800 focus:border-[#5B5FC7] focus:outline-none"
                     >
-                      <option value="editor">Video Editor</option>
+                      <option value="editor_senior">Video Editor (Senior)</option>
+                      <option value="editor_junior">Jr. Video Editor</option>
                       <option value="bm">Brand Manager</option>
                       <option value="admin">Admin</option>
                     </select>
@@ -316,16 +346,26 @@ export default function TeamManagementPage() {
                     Role
                   </label>
                   <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as UserRole)}
+                    value={roleChoice}
+                    onChange={(e) =>
+                      setRoleChoice(
+                        e.target.value as
+                          | "editor_senior"
+                          | "editor_junior"
+                          | "bm"
+                          | "admin"
+                      )
+                    }
                     className="w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-2 text-slate-900"
                   >
-                    <option value="editor">Video Editor</option>
+                    <option value="editor_senior">Video Editor (Senior)</option>
+                    <option value="editor_junior">Jr. Video Editor</option>
                     <option value="bm">Brand Manager</option>
-                    <option value="admin">Senior Manager</option>
+                    <option value="admin">Admin</option>
                   </select>
                 </div>
-                {role === "editor" && (
+                {(roleChoice === "editor_senior" ||
+                  roleChoice === "editor_junior") && (
                   <div>
                     <label className="mb-1 block font-medium text-slate-600">
                       Daily Target Cap

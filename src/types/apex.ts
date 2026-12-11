@@ -13,6 +13,7 @@ export interface UserProfile {
   bandwidthLabel?: string; // e.g. "10/12" (Realistic / Animation)
   dailyCapacity: number; // Max daily expected output
   presenceStatus: PresenceStatus; // MS Teams-style manual status
+  lastShiftEndedAt?: string; // ISO timestamp when member ended their shift (resets completed daily count while keeping pending stack)
   managedShowIds?: string[]; // Scopes which shows a BM owns/manages
   active: boolean;
 }

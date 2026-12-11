@@ -9,20 +9,48 @@ export const WEIGHT_EDIT1 = 0.5;
 
 const ACTIVE_STATUSES = new Set(["ASSIGNED", "IN_PROGRESS", "PAUSED"]);
 
+function getLocalTodayStr(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Returns true if a completed task belongs to the member's CURRENT daily shift:
+ * - Completed on today's local date, AND
+ * - If the member ended their shift today (via EOD / End Shift), completed AFTER lastShiftEndedAt.
+ * Completed work from previous days or ended shifts resets to 0 automatically,
+ * while unfinished/pending tasks remain in the active stack!
+ */
+function isCompletedInCurrentShift(
+  ep: EpisodeTask,
+  member: UserProfile,
+  todayStr: string
+): boolean {
+  const compDate = ep.completedDate || ep.updatedAt.slice(0, 10);
+  if (compDate !== todayStr) return false;
+  if (member.lastShiftEndedAt && ep.updatedAt <= member.lastShiftEndedAt) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Computes Daily Expected Output Bandwidth & Efficiency for every active team member.
  *
- * Exact Weighting Rule:
- * - Edit only = 0.5
- * - QC only = 0.5
- * - QC + Edit (Prod) by the same person = 1.0 (0.5 + 0.5)
- * - Revision / Remarks (Rev 1 / Rev 2) = 0.5
- * - Flagged tasks do NOT count against the editor (raw file errors free the slot).
+ * Shift & Stack Rule:
+ * - Pending/Active tasks (ASSIGNED, IN_PROGRESS, PAUSED) ALWAYS stay in the stack (carry over across shifts).
+ * - Completed tasks count ONLY for today's active shift and reset to 0 on a new day or after "Submit EOD & End Shift".
+ * - Edit only = 0.5 | QC only = 0.5 | QC + Edit (same person) = 1.0 | Revision = 0.5
+ * - Flagged tasks do NOT count against the editor.
  */
 export function calculateEditorBandwidths(
   users: UserProfile[],
   episodes: EpisodeTask[]
 ): EditorBandwidth[] {
+  const todayStr = getLocalTodayStr();
   const teamMembers = users.filter(
     (u) =>
       u.active &&
@@ -41,12 +69,14 @@ export function calculateEditorBandwidths(
     let firstPassRedCount = 0;
 
     for (const ep of episodes) {
+      const inCurrentShift = isCompletedInCurrentShift(ep, member, todayStr);
+
       // 1st Edit = 0.5
       if (ep.edit1EditorId === member.id) {
         if (ACTIVE_STATUSES.has(ep.edit1Status)) {
           activeEdit1Count += 1;
         } else if (ep.edit1Status === "DONE") {
-          completedEdit1Count += 1;
+          if (inCurrentShift) completedEdit1Count += 1;
           if (ep.edit1LinkColor === "GREEN") firstPassGreenCount += 1;
           else if (ep.edit1LinkColor === "RED") firstPassRedCount += 1;
         } else if (ep.edit1Status === "FLAG") {
@@ -65,12 +95,12 @@ export function calculateEditorBandwidths(
 
       if (isInitialQc) {
         if (ep.initialQcStatus === "Qc done" || ep.edit1Status === "DONE") {
-          completedQcCount += 1;
-        } else {
+          if (inCurrentShift) completedQcCount += 1;
+        } else if (ep.initialQcStatus !== "FLAG") {
           activeQcCount += 1;
         }
       } else if (isFinalQc) {
-        completedQcCount += 1;
+        if (inCurrentShift) completedQcCount += 1;
       }
 
       // Revision 1 = 0.5
@@ -78,7 +108,7 @@ export function calculateEditorBandwidths(
         if (ACTIVE_STATUSES.has(ep.rev1Status)) {
           activeRevCount += 1;
         } else if (ep.rev1Status === "DONE") {
-          completedRevCount += 1;
+          if (inCurrentShift) completedRevCount += 1;
         } else if (ep.rev1Status === "FLAG") {
           flaggedCount += 1;
         }
@@ -89,7 +119,7 @@ export function calculateEditorBandwidths(
         if (ACTIVE_STATUSES.has(ep.rev2Status)) {
           activeRevCount += 1;
         } else if (ep.rev2Status === "DONE") {
-          completedRevCount += 1;
+          if (inCurrentShift) completedRevCount += 1;
         } else if (ep.rev2Status === "FLAG") {
           flaggedCount += 1;
         }
