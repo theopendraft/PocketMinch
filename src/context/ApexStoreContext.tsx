@@ -683,13 +683,19 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     priority: ShowPriority = "MEDIUM"
   ) => {
     if (!currentUser || currentUser.role === "editor") return null;
+    const cleanBrand = brandName.trim() || "Pocket — Apex Internal 2";
+    const matchedWb = workbooks.find(
+      (w) => w.title.trim().toLowerCase() === cleanBrand.toLowerCase()
+    );
     const newShow: ShowTab = {
       id: `show-${Date.now()}`,
       tabName: tabName.trim(),
-      brandName: brandName.trim() || "Pocket — Apex Internal 2",
+      brandName: cleanBrand,
       targetEpisodes: targetEpisodes || 20,
       ownerBmId: currentUser.id,
       priority,
+      workbookId: matchedWb?.id,
+      spreadsheetId: matchedWb?.spreadsheetId,
     };
     setShows((prev) => [...prev, newShow]);
     if (currentUser.role === "bm") {
@@ -701,6 +707,30 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         )
       );
     }
+
+    // Automatically create the real Show tab + 19-column template in the attached Google Sheet!
+    if (matchedWb?.spreadsheetId) {
+      setSyncStatus(`Creating tab "${newShow.tabName}" in Google Sheets...`);
+      fetch("/api/sheets/tab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create_tab",
+          spreadsheetId: matchedWb.spreadsheetId,
+          tabName: newShow.tabName,
+        }),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          setSyncStatus(
+            d.ok
+              ? `Created "${newShow.tabName}" tab in Google Sheets`
+              : `Created "${newShow.tabName}" in PocketMinch`
+          );
+        })
+        .catch(() => {});
+    }
+
     return newShow;
   };
 
@@ -774,6 +804,47 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       "sheet_sync",
       `Bulk imported ${created.length} episodes into ${show.tabName}`
     );
+
+    // Append newly added episodes directly into the attached Google Sheet tab!
+    if (show.spreadsheetId && created.length > 0) {
+      const sheetRows = created.map((ep) => {
+        const editorName = ep.edit1EditorId
+          ? users.find((u) => u.id === ep.edit1EditorId)?.sheetAlias || ""
+          : "";
+        return [
+          ep.epNo,
+          ep.taskId,
+          ep.remarks,
+          ep.rawVideoUrl,
+          ep.scriptUrl,
+          ep.initialQcBy,
+          ep.initialQcStatus,
+          editorName,
+          ep.edit1Status,
+          ep.edit1Link,
+          ep.qc1By,
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+        ];
+      });
+      fetch("/api/sheets/tab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "append_rows",
+          spreadsheetId: show.spreadsheetId,
+          tabName: show.tabName,
+          rows: sheetRows,
+        }),
+      }).catch(() => {});
+    }
+
     return created.length;
   };
 

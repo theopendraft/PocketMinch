@@ -372,10 +372,11 @@ export default function ProductionSheetPage() {
   );
 
   useEffect(() => {
-    if (
-      brandShows.length > 0 &&
-      !brandShows.some((s) => s.id === activeShowId)
-    ) {
+    if (brandShows.length === 0) {
+      if (activeShowId !== "") setActiveShowId("");
+      return;
+    }
+    if (!brandShows.some((s) => s.id === activeShowId)) {
       setActiveShowId(brandShows[0].id);
     }
   }, [brandShows, activeShowId]);
@@ -905,11 +906,14 @@ export default function ProductionSheetPage() {
 
       {/* Authentic Light Google Sheets Canvas */}
       <div className="flex-1 overflow-auto bg-white">
-        {authorizedShows.length === 0 ? (
+        {brandShows.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center p-12 text-center">
             <Layers className="h-8 w-8 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-700">
-              No shows assigned to your account yet.
+              No show tabs in this workbook yet.
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              Click below to create your first Show tab — PocketMinch will stamp the 19-column template onto both this app and your attached Google Sheet.
             </p>
             <button
               type="button"

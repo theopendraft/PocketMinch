@@ -4,6 +4,28 @@ const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
 
+export const POCKETMINCH_HEADERS = [
+  "EP NO",
+  "Task Id",
+  "Remarks",
+  "Raw video",
+  "Script",
+  "QC'ed by",
+  "FINAL QC STATUS",
+  "EDITOR",
+  "Edit status",
+  "1st Links",
+  "1st Final QC'ed by",
+  "Rev 1 EDITOR",
+  "Changes link",
+  "2nd LINKS",
+  "2nd Final QC'ed by",
+  "Rev 2 EDITOR",
+  "Changes link 2",
+  "Upload status",
+  "Uploaded by",
+];
+
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
 export function getServiceAccountConfig(): {
@@ -400,4 +422,152 @@ export async function writeEpisodeToGoogleSheet(
   }
 
   return { ok: true, rowNumber: targetRow };
+}
+
+/**
+ * Stamps the 19-column PocketMinch production template (A1:S1) onto an empty
+ * Google Sheet tab, styles Row 1 bold with a light header fill, and freezes Row 1.
+ */
+export async function initializeEmptyTabWithTemplate(
+  spreadsheetId: string,
+  sheetId: number,
+  tabName: string
+): Promise<{ ok: boolean; error?: string }> {
+  const token = await getGoogleAccessToken();
+  const escapedTab = `'${tabName.replace(/'/g, "''")}'`;
+
+  const writeRes = await fetch(
+    `${SHEETS_API_BASE}/${spreadsheetId}/values/${encodeURIComponent(
+      `${escapedTab}!A1:S1`
+    )}?valueInputOption=USER_ENTERED`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ values: [POCKETMINCH_HEADERS] }),
+    }
+  );
+  if (!writeRes.ok) {
+    const err = await writeRes.json().catch(() => ({}));
+    return { ok: false, error: err?.error?.message || "Header write failed" };
+  }
+
+  // Format header row (bold + soft yellow/cream fill + freeze row 1)
+  await fetch(`${SHEETS_API_BASE}/${spreadsheetId}:batchUpdate`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      requests: [
+        {
+          updateSheetProperties: {
+            properties: {
+              sheetId,
+              gridProperties: { frozenRowCount: 1 },
+            },
+            fields: "gridProperties.frozenRowCount",
+          },
+        },
+        {
+          repeatCell: {
+            range: {
+              sheetId,
+              startRowIndex: 0,
+              endRowIndex: 1,
+              startColumnIndex: 0,
+              endColumnIndex: POCKETMINCH_HEADERS.length,
+            },
+            cell: {
+              userEnteredFormat: {
+                backgroundColor: { red: 0.99, green: 0.96, blue: 0.72 },
+                textFormat: { bold: true },
+              },
+            },
+            fields: "userEnteredFormat(backgroundColor,textFormat.bold)",
+          },
+        },
+      ],
+    }),
+  });
+
+  return { ok: true };
+}
+
+/**
+ * Creates a brand-new Show tab in an attached Google Sheet, stamps the 19-column
+ * PocketMinch template headers, and optionally appends initial episode rows.
+ */
+export async function createTabInGoogleSheet(
+  spreadsheetId: string,
+  tabName: string,
+  rows?: string[][]
+): Promise<{ ok: boolean; sheetId?: number; error?: string }> {
+  const token = await getGoogleAccessToken();
+
+  const addRes = await fetch(`${SHEETS_API_BASE}/${spreadsheetId}:batchUpdate`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      requests: [{ addSheet: { properties: { title: tabName } } }],
+    }),
+  });
+  const addJson = await addRes.json().catch(() => ({}));
+  if (!addRes.ok) {
+    return {
+      ok: false,
+      error: addJson?.error?.message || `Could not create tab "${tabName}"`,
+    };
+  }
+
+  const sheetId: number | undefined =
+    addJson?.replies?.[0]?.addSheet?.properties?.sheetId;
+
+  if (typeof sheetId === "number") {
+    await initializeEmptyTabWithTemplate(spreadsheetId, sheetId, tabName);
+  }
+
+  if (rows && rows.length > 0) {
+    await appendRowsToGoogleSheet(spreadsheetId, tabName, rows);
+  }
+
+  return { ok: true, sheetId };
+}
+
+/**
+ * Appends new episode rows (Cols A-S) to an existing tab in Google Sheets.
+ */
+export async function appendRowsToGoogleSheet(
+  spreadsheetId: string,
+  tabName: string,
+  rows: string[][]
+): Promise<{ ok: boolean; error?: string }> {
+  if (rows.length === 0) return { ok: true };
+  const token = await getGoogleAccessToken();
+  const escapedTab = `'${tabName.replace(/'/g, "''")}'`;
+
+  const res = await fetch(
+    `${SHEETS_API_BASE}/${spreadsheetId}/values/${encodeURIComponent(
+      `${escapedTab}!A:S`
+    )}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ values: rows }),
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    return { ok: false, error: err?.error?.message || "Row append failed" };
+  }
+  return { ok: true };
 }

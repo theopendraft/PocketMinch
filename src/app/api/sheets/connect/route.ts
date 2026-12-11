@@ -4,6 +4,7 @@ import {
   fetchWorkbookFromGoogleSheets,
   getPublicShareEmail,
   getServiceAccountConfig,
+  initializeEmptyTabWithTemplate,
 } from "@/lib/googleSheetsApi";
 import { ConnectedWorkbook, EpisodeTask, ShowTab, UserProfile } from "@/types/apex";
 import { SEED_USERS } from "@/lib/seedData";
@@ -110,8 +111,31 @@ export async function POST(req: NextRequest) {
 
     const shows: ShowTab[] = [];
     const episodes: EpisodeTask[] = [];
+    let initializedEmptyTabs = 0;
 
     for (const tab of payload.tabs) {
+      // If the tab is completely blank (brand-new Google Sheet), stamp the 19-column PocketMinch template onto it!
+      if (tab.rows.length === 0) {
+        await initializeEmptyTabWithTemplate(
+          spreadsheetId,
+          tab.sheetId,
+          tab.title
+        );
+        initializedEmptyTabs += 1;
+        shows.push({
+          id: `show-${spreadsheetId.slice(0, 8)}-${tab.sheetId}`,
+          brandName: payload.title,
+          tabName: tab.title,
+          targetEpisodes: 20,
+          ownerBmId,
+          priority: "MEDIUM",
+          workbookId,
+          spreadsheetId,
+          sheetGid: tab.sheetId,
+        });
+        continue;
+      }
+
       // Find header row (usually row 1 or 2 containing "EP" or "Task")
       let headerIdx = -1;
       for (let i = 0; i < Math.min(5, tab.rows.length); i++) {
@@ -254,7 +278,10 @@ export async function POST(req: NextRequest) {
       workbook,
       shows,
       episodes,
-      message: `Connected "${payload.title}" — ${shows.length} show tab(s), ${episodes.length} episode(s).`,
+      message:
+        initializedEmptyTabs > 0 && episodes.length === 0
+          ? `Connected "${payload.title}" — stamped the 19-column PocketMinch template onto ${initializedEmptyTabs} empty tab(s). Ready to add episodes!`
+          : `Connected "${payload.title}" — ${shows.length} show tab(s), ${episodes.length} episode(s).`,
     });
   } catch (err) {
     const message =
