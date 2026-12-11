@@ -77,7 +77,7 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={enablePush}
-              className="rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1F2937]"
+              className="rounded-lg bg-[#0071E3] px-3.5 py-2 text-xs font-semibold text-white shadow-xs shadow-[#0071E3]/20 transition-colors hover:bg-[#0062C4]"
             >
               Enable Push Alerts
             </button>

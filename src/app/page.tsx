@@ -41,9 +41,11 @@ export default function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0]/80 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111827] text-white">
-              <Clapperboard className="h-4 w-4" />
-            </div>
+            <img
+              src="/pocketminch-logo.png"
+              alt="PocketMinch"
+              className="h-8 w-8 rounded-lg object-contain"
+            />
             <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#111827]">
               PocketMinch
             </span>
@@ -70,7 +72,7 @@ export default function LandingPage() {
             </Link>
             <Link
               href={workspaceHref}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-[#1F2937]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-4 py-1.5 text-[13px] font-medium text-white shadow-xs shadow-[#0071E3]/20 transition-colors hover:bg-[#0062C4]"
             >
               {currentUser ? "Open App" : "Get Started"}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -90,7 +92,9 @@ export default function LandingPage() {
 
             <h1 className="text-[38px] font-semibold leading-[1.05] tracking-[-0.04em] text-[#111827] sm:text-[62px]">
               Video production,{" "}
-              <span className="text-[#5B5FC7]">in perfect sync.</span>
+              <span className="bg-gradient-to-r from-[#0071E3] to-[#2563EB] bg-clip-text text-transparent">
+                in perfect sync.
+              </span>
             </h1>
 
             <p className="mx-auto mt-5 max-w-xl text-[16px] leading-[1.55] text-[#52525B] sm:text-[18px]">
@@ -101,7 +105,7 @@ export default function LandingPage() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href={workspaceHref}
-                className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-3 text-[14px] font-medium text-white transition-colors hover:bg-[#1F2937]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#0071E3] px-6 py-3 text-[14px] font-medium text-white shadow-sm shadow-[#0071E3]/25 transition-colors hover:bg-[#0062C4]"
               >
                 {currentUser ? "Enter Workspace" : "Sign in to PocketMinch"}
                 <ArrowRight className="h-4 w-4" />
@@ -554,7 +558,7 @@ export default function LandingPage() {
           <div className="mt-7 flex justify-center">
             <Link
               href={workspaceHref}
-              className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-7 py-3 text-[14px] font-medium text-white transition-colors hover:bg-[#1F2937]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0071E3] px-7 py-3 text-[14px] font-medium text-white shadow-sm shadow-[#0071E3]/25 transition-colors hover:bg-[#0062C4]"
             >
               {currentUser ? "Open PocketMinch" : "Sign in to PocketMinch"}
               <ArrowRight className="h-4 w-4" />
@@ -567,10 +571,24 @@ export default function LandingPage() {
       <footer className="border-t border-[#E2E8F0] bg-white px-4 py-8 sm:px-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 text-[12px] text-[#9CA3AF] sm:flex-row">
           <div className="flex items-center gap-2 font-medium text-[#52525B]">
-            <Users className="h-3.5 w-3.5" />
+            <img
+              src="/pocketminch-logo.png"
+              alt="PocketMinch"
+              className="h-5 w-5 rounded object-contain"
+            />
             <span>PocketMinch Production Workspace</span>
           </div>
-          <span>Real-time Google Sheets Sync · Weighted Bandwidth · Unified Kanban</span>
+          <p className="flex items-center gap-1.5 text-[12px] font-medium text-[#52525B]">
+            <span>Made with</span>
+            <svg
+              viewBox="0 0 24 24"
+              className="h-3.5 w-3.5 fill-[#0071E3]"
+              aria-label="blue heart"
+            >
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+            </svg>
+            <span>by Pankaj Yadav</span>
+          </p>
         </div>
       </footer>
     </div>

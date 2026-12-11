@@ -842,7 +842,7 @@ export default function MyTasksPage() {
                 onClick={() => setMobileCol(k)}
                 className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   mobileCol === k
-                    ? "border-[#111827] bg-[#111827] text-white"
+                    ? "border-[#0071E3] bg-[#0071E3] text-white"
                     : "border-[#E2E8F0] bg-white text-[#52525B]"
                 }`}
               >

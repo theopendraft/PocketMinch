@@ -255,9 +255,11 @@ export function AppShell({
       {/* Quiet Apple/Linear Left Sidebar */}
       <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-r border-[#E2E8F0] bg-[#FAFAFC] md:flex">
         <div className="flex h-15 items-center gap-2.5 border-b border-[#E2E8F0]/80 px-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111827] text-white">
-            <Clapperboard className="h-4 w-4" />
-          </div>
+          <img
+            src="/pocketminch-logo.png"
+            alt="PocketMinch"
+            className="h-8 w-8 rounded-lg object-contain"
+          />
           <div className="min-w-0">
             <p className="truncate text-[14px] font-semibold tracking-[-0.02em] text-[#111827]">
               PocketMinch
@@ -288,9 +290,11 @@ export function AppShell({
           <aside className="relative z-10 flex h-full w-68 max-w-[82vw] flex-col bg-white shadow-2xl">
             <div className="flex h-14 items-center justify-between border-b border-slate-100 px-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B5FC7] text-white">
-                  <Clapperboard className="h-4 w-4" />
-                </div>
+                <img
+                  src="/pocketminch-logo.png"
+                  alt="PocketMinch"
+                  className="h-8 w-8 rounded-lg object-contain"
+                />
                 <div>
                   <p className="text-sm font-bold text-slate-900">PocketMinch</p>
                   <p className="text-[11px] text-slate-400">{roleLabel}</p>

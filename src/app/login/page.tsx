@@ -135,9 +135,11 @@ export default function LoginPage() {
 
             {/* Brand Mark */}
             <div className="mb-6 flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111827] text-white">
-                <Clapperboard className="h-4 w-4" />
-              </div>
+              <img
+                src="/pocketminch-logo.png"
+                alt="PocketMinch"
+                className="h-8 w-8 rounded-lg object-contain"
+              />
               <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#111827]">
                 PocketMinch
               </span>
@@ -222,7 +224,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  className="mt-5 w-full rounded-xl bg-[#111827] py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-[#1F2937]"
+                  className="mt-5 w-full rounded-xl bg-[#0071E3] py-2.5 text-[13px] font-medium text-white shadow-xs shadow-[#0071E3]/20 transition-colors hover:bg-[#0062C4]"
                 >
                   Continue
                 </button>
@@ -295,7 +297,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={isVerifying}
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#111827] py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-[#1F2937] disabled:opacity-60"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0071E3] py-2.5 text-[13px] font-medium text-white shadow-xs shadow-[#0071E3]/20 transition-colors hover:bg-[#0062C4] disabled:opacity-60"
                 >
                   {isVerifying && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {isVerifying ? "Signing in..." : "Sign in"}
