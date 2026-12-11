@@ -139,6 +139,7 @@ interface ApexStoreContextValue {
   toggleArchiveWorkbook: (workbookId: string) => void;
   syncFromGoogleSheet: () => Promise<{ ok: boolean; message: string }>;
   markAllNotificationsRead: () => void;
+  clearMyNotifications: () => void;
   resetDemoData: () => void;
 }
 
@@ -1395,6 +1396,11 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const clearMyNotifications = () => {
+    if (!currentUser) return;
+    setNotifications((prev) => prev.filter((n) => n.userId !== currentUser.id));
+  };
+
   const brands = useMemo(() => {
     const set = new Set<string>(extraBrands);
     shows.forEach((s) => set.add(s.brandName));
@@ -1612,6 +1618,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         toggleArchiveWorkbook,
         syncFromGoogleSheet,
         markAllNotificationsRead,
+        clearMyNotifications,
         resetDemoData,
       }}
     >

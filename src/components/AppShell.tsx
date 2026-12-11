@@ -157,6 +157,7 @@ export function AppShell({
     currentUser,
     myNotifications,
     markAllNotificationsRead,
+    clearMyNotifications,
     setMyPresence,
     logout,
     syncStatus,
@@ -372,17 +373,30 @@ export function AppShell({
 
               {notifOpen && (
                 <div className="fixed left-4 right-4 top-16 z-40 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80">
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900">
-                      Activity & Alerts
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#111827]">
+                      Activity &amp; Alerts
                     </span>
-                    <button
-                      type="button"
-                      onClick={markAllNotificationsRead}
-                      className="flex items-center gap-1 text-[11px] font-medium text-[#5B5FC7] hover:underline"
-                    >
-                      <Check className="h-3 w-3" /> Mark all read
-                    </button>
+                    <div className="flex items-center gap-2.5">
+                      {myNotifications.some((n) => !n.read) && (
+                        <button
+                          type="button"
+                          onClick={markAllNotificationsRead}
+                          className="flex items-center gap-1 text-[11px] font-medium text-[#0071E3] hover:underline"
+                        >
+                          <Check className="h-3 w-3" /> Mark read
+                        </button>
+                      )}
+                      {myNotifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={clearMyNotifications}
+                          className="text-[11px] font-medium text-rose-600 hover:underline"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="max-h-72 space-y-2 overflow-y-auto">
                     {myNotifications.length === 0 ? (
