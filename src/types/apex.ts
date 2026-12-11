@@ -39,6 +39,16 @@ export type PipelineStage = "qc" | "edit1" | "rev1" | "rev2" | "upload";
 
 export type ShowPriority = "HIGH" | "MEDIUM" | "LOW";
 
+export interface ConnectedWorkbook {
+  id: string;
+  spreadsheetId: string;
+  sheetUrl: string;
+  title: string;
+  archived?: boolean;
+  connectedAt: string;
+  lastSyncedAt?: string;
+}
+
 export interface ShowTab {
   id: string;
   brandName: string;
@@ -46,6 +56,9 @@ export interface ShowTab {
   targetEpisodes: number;
   ownerBmId: string;
   priority?: ShowPriority;
+  workbookId?: string;
+  spreadsheetId?: string;
+  sheetGid?: number;
 }
 
 export interface EpisodeTask {

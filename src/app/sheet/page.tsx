@@ -17,6 +17,7 @@ import {
 import { EditorBandwidth, EpisodeTask, ShowPriority, StageStatus } from "@/types/apex";
 import {
   AlertTriangle,
+  Archive,
   Check,
   ClipboardPaste,
   Clock,
@@ -25,6 +26,7 @@ import {
   ExternalLink,
   Gauge,
   Layers,
+  Link2,
   Menu,
   MessageSquare,
   Plus,
@@ -133,6 +135,7 @@ export default function ProductionSheetPage() {
   const {
     authorizedShows,
     brands,
+    workbooks,
     comments,
     episodes,
     users,
@@ -145,6 +148,9 @@ export default function ProductionSheetPage() {
     bulkAssignEditor,
     bmReviewVideo,
     updateEpisodeCell,
+    connectGoogleSheet,
+    syncWorkbook,
+    toggleArchiveWorkbook,
     syncFromGoogleSheet,
   } = useApexStore();
 
@@ -159,6 +165,20 @@ export default function ProductionSheetPage() {
   const [newBrandName, setNewBrandName] = useState("");
   const [pullingSheet, setPullingSheet] = useState(false);
   const [pullStatusMsg, setPullStatusMsg] = useState("");
+  const [connectModalOpen, setConnectModalOpen] = useState(false);
+  const [connectSheetUrl, setConnectSheetUrl] = useState("");
+  const [connectingSheet, setConnectingSheet] = useState(false);
+  const [connectFeedback, setConnectFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+  const [shareEmail, setShareEmail] = useState(
+    "pocketminch-sync@pocketminch-517316.iam.gserviceaccount.com"
+  );
+  const [sheetsApiConfigured, setSheetsApiConfigured] = useState<boolean | null>(
+    null
+  );
+  const [copiedShareEmail, setCopiedShareEmail] = useState(false);
   const [tabMenuOpen, setTabMenuOpen] = useState(false);
   const [hiddenShowIds, setHiddenShowIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
@@ -244,9 +264,49 @@ export default function ProductionSheetPage() {
     URL.revokeObjectURL(url);
   };
 
+  const handleOpenConnectModal = () => {
+    setConnectFeedback(null);
+    setConnectModalOpen(true);
+    fetch("/api/sheets/connect")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.shareEmail) setShareEmail(d.shareEmail);
+        setSheetsApiConfigured(Boolean(d.configured));
+      })
+      .catch(() => {});
+  };
+
+  const handleConnectSheetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!connectSheetUrl.trim()) return;
+    setConnectingSheet(true);
+    setConnectFeedback(null);
+    const res = await connectGoogleSheet(connectSheetUrl);
+    setConnectingSheet(false);
+    setConnectFeedback({ ok: res.ok, text: res.message });
+    if (res.ok) {
+      setConnectSheetUrl("");
+      if (res.workbookTitle) {
+        setActiveBrand(res.workbookTitle);
+      }
+    }
+  };
+
   const handlePullFromGoogleSheet = async () => {
     setPullingSheet(true);
     setPullStatusMsg("");
+    // If active show belongs to a Google Sheets API workbook, sync it directly via API v4!
+    const activeShow = authorizedShows.find((s) => s.id === activeShowId);
+    const matchedWb = activeShow?.workbookId
+      ? workbooks.find((w) => w.id === activeShow.workbookId)
+      : workbooks.find((w) => !w.archived);
+    if (matchedWb) {
+      const res = await syncWorkbook(matchedWb.id);
+      setPullStatusMsg(res.message);
+      setPullingSheet(false);
+      setTimeout(() => setPullStatusMsg(""), 6000);
+      return;
+    }
     const res = await syncFromGoogleSheet();
     setPullStatusMsg(res.message);
     if (res.ok) {
@@ -288,12 +348,22 @@ export default function ProductionSheetPage() {
   const [reviewRemark, setReviewRemark] = useState("");
   const [reviewAssignEditorId, setReviewAssignEditorId] = useState("");
 
+  const archivedTitles = useMemo(
+    () => new Set(workbooks.filter((w) => w.archived).map((w) => w.title)),
+    [workbooks]
+  );
+
+  const activeBrands = useMemo(
+    () => brands.filter((b) => !archivedTitles.has(b)),
+    [brands, archivedTitles]
+  );
+
   const brandShows = useMemo(
     () =>
       activeBrand === "ALL"
-        ? authorizedShows
+        ? authorizedShows.filter((s) => !archivedTitles.has(s.brandName))
         : authorizedShows.filter((s) => s.brandName === activeBrand),
-    [authorizedShows, activeBrand]
+    [authorizedShows, activeBrand, archivedTitles]
   );
 
   const visibleTabShows = useMemo(
@@ -563,11 +633,15 @@ export default function ProductionSheetPage() {
       allowedRoles={["bm", "admin"]}
       fullBleed
       headerRight={
-        <div className="flex items-center gap-2">
-          {/* Multi-Brand Switcher */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Multi-Workbook / Brand Switcher */}
           <select
             value={activeBrand}
             onChange={(e) => {
+              if (e.target.value === "__CONNECT__") {
+                handleOpenConnectModal();
+                return;
+              }
               if (e.target.value === "__NEW__") {
                 setNewBrandModalOpen(true);
                 return;
@@ -576,14 +650,27 @@ export default function ProductionSheetPage() {
             }}
             className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-[#5B5FC7] focus:outline-none"
           >
-            <option value="ALL">All Brands ({brands.length})</option>
-            {brands.map((b) => (
+            <option value="ALL">
+              All Active Workbooks ({activeBrands.length})
+            </option>
+            {activeBrands.map((b) => (
               <option key={b} value={b}>
                 {b}
               </option>
             ))}
-            <option value="__NEW__">+ Add New Brand...</option>
+            <option value="__CONNECT__">+ Connect Google Sheet URL...</option>
+            <option value="__NEW__">+ Add Blank Brand...</option>
           </select>
+
+          <button
+            type="button"
+            onClick={handleOpenConnectModal}
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+            title="Connect any new Google Sheet in 2 clicks — zero Apps Script needed"
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            Connect Google Sheet
+          </button>
 
           <button
             type="button"
@@ -2137,6 +2224,193 @@ export default function ProductionSheetPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Modal 10: 2-Step Zero-Apps-Script Connect Google Sheet */}
+      {connectModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
+          onClick={() => setConnectModalOpen(false)}
+        >
+          <div
+            className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <Link2 className="h-4 w-4 text-emerald-600" />
+                  Connect Any Google Sheet (No Apps Script!)
+                </h3>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Add any new monthly or brand sheet in 10 seconds — auto-imports all Show tabs and writes updates back live.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConnectModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {sheetsApiConfigured === false && (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800">
+                <strong>One-time Admin setup needed:</strong> Add{" "}
+                <code className="font-mono font-bold">
+                  GOOGLE_SERVICE_ACCOUNT_EMAIL
+                </code>{" "}
+                and{" "}
+                <code className="font-mono font-bold">
+                  GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY
+                </code>{" "}
+                in Vercel Environment Variables once. After that, every BM can connect unlimited sheets in 2 clicks.
+              </div>
+            )}
+
+            {/* Step 1: Copy Share Email */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-[#F8F9FC] p-3.5">
+              <p className="text-xs font-bold text-slate-800">
+                Step 1 · Share your Google Sheet as &ldquo;Editor&rdquo; with:
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                <code className="flex-1 truncate rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-slate-700">
+                  {shareEmail}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(shareEmail);
+                    setCopiedShareEmail(true);
+                    setTimeout(() => setCopiedShareEmail(false), 2500);
+                  }}
+                  className="flex shrink-0 items-center gap-1 rounded-lg bg-[#5B5FC7] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4B4FB5]"
+                >
+                  {copiedShareEmail ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" /> Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" /> Copy Email
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Step 2: Paste Google Sheet URL */}
+            <form onSubmit={handleConnectSheetSubmit} className="mt-3">
+              <label className="block text-xs font-bold text-slate-800">
+                Step 2 · Paste the Google Sheet URL:
+              </label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  value={connectSheetUrl}
+                  onChange={(e) => setConnectSheetUrl(e.target.value)}
+                  placeholder="https://docs.google.com/spreadsheets/d/..."
+                  className="flex-1 rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={connectingSheet}
+                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${
+                      connectingSheet ? "animate-spin" : ""
+                    }`}
+                  />
+                  {connectingSheet ? "Connecting..." : "Connect"}
+                </button>
+              </div>
+            </form>
+
+            {connectFeedback && (
+              <div
+                className={`mt-3 rounded-xl px-3 py-2 text-xs font-medium ${
+                  connectFeedback.ok
+                    ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : "border border-rose-200 bg-rose-50 text-rose-700"
+                }`}
+              >
+                {connectFeedback.text}
+              </div>
+            )}
+
+            {/* Connected Workbooks List (Sync / Open / Archive) */}
+            {workbooks.length > 0 && (
+              <div className="mt-5 border-t border-slate-200 pt-4">
+                <h4 className="mb-2 text-xs font-bold text-slate-800">
+                  Connected Google Sheets ({workbooks.length})
+                </h4>
+                <div className="space-y-2">
+                  {workbooks.map((wb) => (
+                    <div
+                      key={wb.id}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                        wb.archived
+                          ? "border-slate-200 bg-slate-50 opacity-70"
+                          : "border-slate-200 bg-white"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate font-semibold text-slate-900">
+                            {wb.title}
+                          </span>
+                          {wb.archived && (
+                            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-600">
+                              Archived
+                            </span>
+                          )}
+                        </div>
+                        <a
+                          href={wb.sheetUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] text-[#5B5FC7] hover:underline"
+                        >
+                          Open in Google Sheets{" "}
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {!wb.archived && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setConnectingSheet(true);
+                              const res = await syncWorkbook(wb.id);
+                              setConnectingSheet(false);
+                              setConnectFeedback({
+                                ok: res.ok,
+                                text: res.message,
+                              });
+                            }}
+                            className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                          >
+                            Sync Rows
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleArchiveWorkbook(wb.id)}
+                          className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+                        >
+                          <Archive className="h-3 w-3" />
+                          {wb.archived ? "Restore" : "Archive"}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   AppNotification,
+  ConnectedWorkbook,
   EditorBandwidth,
   EodSubmission,
   EpisodeComment,
@@ -45,6 +46,7 @@ interface ApexStoreContextValue {
   comments: EpisodeComment[];
   taskRequests: TaskRequest[];
   brands: string[];
+  workbooks: ConnectedWorkbook[];
   syncStatus: string;
 
   // Auth & Presence
@@ -123,6 +125,13 @@ interface ApexStoreContextValue {
   submitEod: (notes: string) => void;
 
   // Notifications & Sync
+  connectGoogleSheet: (
+    sheetUrl: string
+  ) => Promise<{ ok: boolean; message: string; workbookTitle?: string }>;
+  syncWorkbook: (
+    workbookId: string
+  ) => Promise<{ ok: boolean; message: string }>;
+  toggleArchiveWorkbook: (workbookId: string) => void;
   syncFromGoogleSheet: () => Promise<{ ok: boolean; message: string }>;
   markAllNotificationsRead: () => void;
   resetDemoData: () => void;
@@ -145,6 +154,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
   const [extraBrands, setExtraBrands] = useState<string[]>([
     "Pocket — Apex Internal 2",
   ]);
+  const [workbooks, setWorkbooks] = useState<ConnectedWorkbook[]>([]);
   const [syncStatus, setSyncStatus] = useState<string>(
     isSupabaseConfigured ? "Connecting to Supabase..." : "Local Demo Mode"
   );
@@ -167,6 +177,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         if (parsed.comments) setComments(parsed.comments);
         if (parsed.taskRequests) setTaskRequests(parsed.taskRequests);
         if (parsed.extraBrands) setExtraBrands(parsed.extraBrands);
+        if (parsed.workbooks) setWorkbooks(parsed.workbooks);
         if (parsed.currentUserId) setCurrentUserId(parsed.currentUserId);
       }
     } catch {
@@ -196,6 +207,8 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         setTaskRequests(remote.taskRequests as TaskRequest[]);
       if (Array.isArray(remote.extraBrands))
         setExtraBrands(remote.extraBrands as string[]);
+      if (Array.isArray(remote.workbooks))
+        setWorkbooks(remote.workbooks as ConnectedWorkbook[]);
       setTimeout(() => {
         isRemoteApplyingRef.current = false;
       }, 150);
@@ -306,6 +319,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       comments,
       taskRequests,
       extraBrands,
+      workbooks,
     };
 
     try {
@@ -350,6 +364,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     comments,
     taskRequests,
     extraBrands,
+    workbooks,
   ]);
 
   const currentUser = useMemo(
@@ -426,8 +441,48 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
   const pushToSheetWebhook = (
     tabName: string,
     sheetRowNumber: number,
-    updates: Record<string, unknown>
+    updates: Record<string, unknown>,
+    meta?: { spreadsheetId?: string; taskId?: string; epNo?: string }
   ) => {
+    const matchedShow = shows.find((s) => s.tabName === tabName);
+    const spreadsheetId = meta?.spreadsheetId || matchedShow?.spreadsheetId;
+
+    // Preferred path: Direct Google Sheets API v4 (zero Apps Script, Task-ID matched + Green/Red colors!)
+    if (spreadsheetId) {
+      const matchedEp = episodes.find(
+        (e) =>
+          e.showId === matchedShow?.id &&
+          (meta?.taskId
+            ? e.taskId === meta.taskId
+            : e.sheetRowNumber === sheetRowNumber)
+      );
+      setSyncStatus(`Writing ${tabName} to Google Sheets...`);
+      fetch("/api/sheets/write", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          spreadsheetId,
+          tabName,
+          taskId: meta?.taskId || matchedEp?.taskId,
+          epNo: meta?.epNo || matchedEp?.epNo,
+          fallbackRowNumber: sheetRowNumber,
+          patch: updates,
+          users,
+        }),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          setSyncStatus(
+            d.ok
+              ? `Synced ${tabName} (Row #${d.rowNumber || sheetRowNumber}) to Google Sheets`
+              : `Saved in PocketMinch`
+          );
+        })
+        .catch(() => setSyncStatus("Saved in PocketMinch"));
+      return;
+    }
+
+    // Legacy fallback if show isn't connected via Google Sheets API yet
     setSyncStatus(`Syncing ${tabName} Row #${sheetRowNumber}...`);
     fetch("/api/sync/sheet-webhook", {
       method: "PUT",
@@ -443,6 +498,130 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         );
       })
       .catch(() => setSyncStatus("Saved locally"));
+  };
+
+  const connectGoogleSheet: ApexStoreContextValue["connectGoogleSheet"] = async (
+    sheetUrl
+  ) => {
+    setSyncStatus("Connecting Google Sheet...");
+    try {
+      const res = await fetch("/api/sheets/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sheetUrl,
+          users,
+          ownerBmId: currentUser?.id || "u-akram",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setSyncStatus("Google Sheet connection failed");
+        return {
+          ok: false,
+          message: data.error || "Could not connect Google Sheet.",
+        };
+      }
+
+      const wb = data.workbook as ConnectedWorkbook;
+      const incomingShows = (data.shows || []) as ShowTab[];
+      const incomingEpisodes = (data.episodes || []) as EpisodeTask[];
+
+      setWorkbooks((prev) => [
+        wb,
+        ...prev.filter((w) => w.spreadsheetId !== wb.spreadsheetId),
+      ]);
+
+      setExtraBrands((prev) =>
+        prev.includes(wb.title) ? prev : [...prev, wb.title]
+      );
+
+      // Non-destructive merge of shows (preserve existing priorities)
+      setShows((prev) => {
+        const existingMap = new Map(prev.map((s) => [s.id, s]));
+        const next = [...prev];
+        for (const inc of incomingShows) {
+          const ex = existingMap.get(inc.id);
+          if (ex) {
+            const idx = next.findIndex((s) => s.id === inc.id);
+            if (idx >= 0) {
+              next[idx] = {
+                ...ex,
+                tabName: inc.tabName,
+                brandName: inc.brandName,
+                workbookId: wb.id,
+                spreadsheetId: wb.spreadsheetId,
+                sheetGid: inc.sheetGid,
+                targetEpisodes: Math.max(ex.targetEpisodes, inc.targetEpisodes),
+              };
+            }
+          } else {
+            next.push(inc);
+          }
+        }
+        return next;
+      });
+
+      // Non-destructive merge of episodes (matched by showId::taskId, never wipes in-app edits!)
+      let addedCount = 0;
+      setEpisodes((prev) => {
+        const byKey = new Map<string, number>();
+        prev.forEach((ep, i) => {
+          byKey.set(`${ep.showId}::${ep.taskId || ep.sheetRowNumber}`, i);
+        });
+        const next = [...prev];
+        for (const inc of incomingEpisodes) {
+          const key = `${inc.showId}::${inc.taskId || inc.sheetRowNumber}`;
+          const exIdx = byKey.get(key);
+          if (exIdx === undefined) {
+            next.push(inc);
+            addedCount += 1;
+          } else {
+            const ex = next[exIdx];
+            next[exIdx] = {
+              ...ex,
+              sheetRowNumber: inc.sheetRowNumber,
+              rawVideoUrl: ex.rawVideoUrl || inc.rawVideoUrl,
+              scriptUrl: ex.scriptUrl || inc.scriptUrl,
+              lastSyncedAt: inc.lastSyncedAt,
+            };
+          }
+        }
+        return next;
+      });
+
+      setSyncStatus(`Connected "${wb.title}" • Google Sheets API`);
+      return {
+        ok: true,
+        workbookTitle: wb.title,
+        message:
+          addedCount > 0
+            ? `Connected "${wb.title}" — ${incomingShows.length} tab(s), ${addedCount} new episode(s) imported.`
+            : `Synced "${wb.title}" — all ${incomingShows.length} tab(s) up to date (in-app edits preserved).`,
+      };
+    } catch {
+      setSyncStatus("Google Sheet connection failed");
+      return {
+        ok: false,
+        message: "Network error while connecting to Google Sheets API.",
+      };
+    }
+  };
+
+  const syncWorkbook: ApexStoreContextValue["syncWorkbook"] = async (
+    workbookId
+  ) => {
+    const wb = workbooks.find((w) => w.id === workbookId);
+    if (!wb) return { ok: false, message: "Workbook not found." };
+    return connectGoogleSheet(wb.sheetUrl);
+  };
+
+  const toggleArchiveWorkbook = (workbookId: string) => {
+    setWorkbooks((prev) =>
+      prev.map((w) =>
+        w.id === workbookId ? { ...w, archived: !w.archived } : w
+      )
+    );
   };
 
   const loginAsUser = (userId: string) => setCurrentUserId(userId);
@@ -709,8 +888,23 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       );
     }
 
-    pushToSheetWebhook(show.tabName, ep.sheetRowNumber, {
-      [`${stage}Editor`]: newEditor?.sheetAlias || "",
+    const assignPatch: Partial<EpisodeTask> =
+      stage === "qc"
+        ? { qcEditorId: editorId, initialQcBy: newEditor?.name || "" }
+        : stage === "edit1"
+        ? {
+            edit1EditorId: editorId,
+            edit1Status: editorId ? "ASSIGNED" : "UNASSIGNED",
+            remarks: editorId ? "IN_PROGRESS" : "UNASSIGNED",
+          }
+        : stage === "rev1"
+        ? { rev1EditorId: editorId }
+        : { rev2EditorId: editorId };
+
+    pushToSheetWebhook(show.tabName, ep.sheetRowNumber, assignPatch, {
+      spreadsheetId: show.spreadsheetId,
+      taskId: ep.taskId,
+      epNo: ep.epNo,
     });
   };
 
@@ -1236,6 +1430,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         comments,
         taskRequests,
         brands,
+        workbooks,
         syncStatus,
         loginAsUser,
         logout,
@@ -1255,6 +1450,9 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         updateEpisodeCell,
         editorUpdateMyTask,
         submitEod,
+        connectGoogleSheet,
+        syncWorkbook,
+        toggleArchiveWorkbook,
         syncFromGoogleSheet,
         markAllNotificationsRead,
         resetDemoData,
