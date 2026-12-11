@@ -8,6 +8,8 @@ import { getAgingBadge } from "@/lib/tat";
 import { EpisodeTask } from "@/types/apex";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   ExternalLink,
   Flag,
@@ -58,6 +60,20 @@ export default function MyTasksPage() {
   const [layout, setLayout] = useState<"BOARD" | "LIST">("BOARD");
   const [scopeFilter, setScopeFilter] = useState<"ALL" | "QC" | "EDIT">("ALL");
   const [selectedShowId, setSelectedShowId] = useState<string>("ALL");
+  const [mobileCol, setMobileCol] = useState<ColumnKey | "ALL">("TODO");
+  const [collapsedCols, setCollapsedCols] = useState<Record<ColumnKey, boolean>>({
+    TODO: false,
+    IN_PROGRESS: false,
+    PAUSED_FLAG: false,
+    DONE: false,
+  });
+  const [colLimits, setColLimits] = useState<Record<ColumnKey, number>>({
+    TODO: 5,
+    IN_PROGRESS: 5,
+    PAUSED_FLAG: 5,
+    DONE: 5,
+  });
+  const [listLimit, setListLimit] = useState<number>(10);
 
   const [linkDrafts, setLinkDrafts] = useState<Record<string, string>>({});
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
@@ -811,65 +827,157 @@ export default function MyTasksPage() {
       }
     >
       {layout === "BOARD" ? (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {columns.map((col) => {
-            const isOver = dragOverCol === col.key;
-            return (
-              <div
-                key={col.key}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
-                  if (dragOverCol !== col.key) setDragOverCol(col.key);
-                }}
-                onDragLeave={() => {
-                  if (dragOverCol === col.key) setDragOverCol(null);
-                }}
-                onDrop={(e) => handleDropOnColumn(col.key, e)}
-                className={`flex min-h-[260px] flex-col space-y-3 rounded-2xl p-2 transition ${
-                  isOver
-                    ? "bg-[#EEF2FF]/70 ring-2 ring-dashed ring-[#5B5FC7]"
-                    : ""
+        <div className="space-y-4">
+          {/* Mobile Quick Column Tabs (Eliminates long vertical scrolling on mobile) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:hidden">
+            {(
+              [
+                ["ALL", `All (${unifiedTasks.length})`],
+                ...columns.map((c) => [c.key, `${c.title} (${c.items.length})`]),
+              ] as Array<[ColumnKey | "ALL", string]>
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setMobileCol(k)}
+                className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  mobileCol === k
+                    ? "border-[#111827] bg-[#111827] text-white"
+                    : "border-[#E2E8F0] bg-white text-[#52525B]"
                 }`}
               >
-                <div
-                  className={`flex items-center justify-between rounded-2xl border px-4 py-2.5 ${col.pillBg}`}
-                >
-                  <span className="text-xs font-bold">{col.title}</span>
-                  <span
-                    className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${col.badgeBg}`}
-                  >
-                    {col.items.length}
-                  </span>
-                </div>
+                {label}
+              </button>
+            ))}
+          </div>
 
-                <div className="flex-1 space-y-3">
-                  {col.items.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-6 text-center text-xs text-slate-400">
-                      Drop a task card here
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+            {columns.map((col) => {
+              const isOver = dragOverCol === col.key;
+              const isCollapsed = collapsedCols[col.key];
+              const limit = colLimits[col.key] || 5;
+              const visibleItems = col.items.slice(0, limit);
+              const remaining = Math.max(0, col.items.length - visibleItems.length);
+              const hiddenOnMobile = mobileCol !== "ALL" && mobileCol !== col.key;
+
+              return (
+                <div
+                  key={col.key}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    if (dragOverCol !== col.key) setDragOverCol(col.key);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverCol === col.key) setDragOverCol(null);
+                  }}
+                  onDrop={(e) => handleDropOnColumn(col.key, e)}
+                  className={`${
+                    hiddenOnMobile ? "hidden md:flex" : "flex"
+                  } min-h-[120px] flex-col space-y-3 rounded-2xl p-1.5 transition ${
+                    isOver
+                      ? "bg-[#EEF2FF]/70 ring-2 ring-dashed ring-[#5B5FC7]"
+                      : ""
+                  }`}
+                >
+                  {/* Clickable Collapsible Column Header */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCollapsedCols((prev) => ({
+                        ...prev,
+                        [col.key]: !prev[col.key],
+                      }))
+                    }
+                    className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-opacity hover:opacity-90 ${col.pillBg}`}
+                    title={isCollapsed ? "Click to expand column" : "Click to collapse column"}
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-semibold">
+                      {isCollapsed ? (
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                      {col.title}
+                    </span>
+                    <span
+                      className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${col.badgeBg}`}
+                    >
+                      {col.items.length}
+                    </span>
+                  </button>
+
+                  {!isCollapsed && (
+                    <div className="flex-1 space-y-3 xl:max-h-[calc(100vh-235px)] xl:overflow-y-auto xl:pr-1">
+                      {col.items.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-white/60 p-6 text-center text-xs text-[#9CA3AF]">
+                          Drop a task card here
+                        </div>
+                      ) : (
+                        <>
+                          {visibleItems.map(renderCard)}
+                          {(remaining > 0 || limit > 5) && (
+                            <div className="flex items-center justify-center gap-2 pt-1">
+                              {remaining > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setColLimits((prev) => ({
+                                      ...prev,
+                                      [col.key]: (prev[col.key] || 5) + 5,
+                                    }))
+                                  }
+                                  className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#111827] transition-colors hover:bg-[#F8FAFC]"
+                                >
+                                  Show {Math.min(5, remaining)} more ({remaining} left)
+                                </button>
+                              )}
+                              {limit > 5 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setColLimits((prev) => ({
+                                      ...prev,
+                                      [col.key]: 5,
+                                    }))
+                                  }
+                                  className="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[#52525B] hover:text-[#111827]"
+                                >
+                                  Show less
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      )}
                     </div>
-                  ) : (
-                    col.items.slice(0, 40).map(renderCard)
-                  )}
-                  {col.items.length > 40 && (
-                    <p className="text-center text-[11px] text-slate-400">
-                      Showing first 40 of {col.items.length} - filter by Show
-                      above to narrow down.
-                    </p>
                   )}
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       ) : (
         <div className="mx-auto max-w-4xl space-y-3">
           {unifiedTasks.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-400">
+            <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-12 text-center text-sm text-[#9CA3AF]">
               No tasks matching the selected filter.
             </div>
           ) : (
-            unifiedTasks.slice(0, 60).map(renderCard)
+            <>
+              {unifiedTasks.slice(0, listLimit).map(renderCard)}
+              {unifiedTasks.length > listLimit && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setListLimit((n) => n + 10)}
+                    className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8FAFC]"
+                  >
+                    Show 10 more ({unifiedTasks.length - listLimit} remaining)
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

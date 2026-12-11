@@ -9,7 +9,7 @@ export const WEIGHT_EDIT1 = 0.5;
 
 const ACTIVE_STATUSES = new Set(["ASSIGNED", "IN_PROGRESS", "PAUSED"]);
 
-function getLocalTodayStr(): string {
+export function getLocalTodayStr(): string {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
@@ -17,21 +17,47 @@ function getLocalTodayStr(): string {
   return `${y}-${m}-${d}`;
 }
 
+export function isoToLocalDateStr(iso?: string): string {
+  if (!iso) return "";
+  // If already a plain YYYY-MM-DD date string, return as-is
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso.slice(0, 10);
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, "0");
+  const d = String(parsed.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function matchesMemberName(raw: string | undefined, member: UserProfile): boolean {
+  if (!raw) return false;
+  const clean = raw.trim().toLowerCase();
+  if (!clean) return false;
+  return (
+    clean === member.name.trim().toLowerCase() ||
+    clean === member.sheetAlias.trim().toLowerCase() ||
+    clean === member.editorId.trim().toLowerCase()
+  );
+}
+
 /**
  * Returns true if a completed task belongs to the member's CURRENT daily shift:
- * - Completed on today's local date, AND
+ * - Completed on today's local date (using local timezone, not UTC), AND
  * - If the member ended their shift today (via EOD / End Shift), completed AFTER lastShiftEndedAt.
- * Completed work from previous days or ended shifts resets to 0 automatically,
- * while unfinished/pending tasks remain in the active stack!
  */
 function isCompletedInCurrentShift(
   ep: EpisodeTask,
   member: UserProfile,
-  todayStr: string
+  todayStr: string,
+  preferReviewedAt = false
 ): boolean {
-  const compDate = ep.completedDate || ep.updatedAt.slice(0, 10);
-  if (compDate !== todayStr) return false;
-  if (member.lastShiftEndedAt && ep.updatedAt <= member.lastShiftEndedAt) {
+  const refIso = preferReviewedAt
+    ? ep.reviewedAt || ep.updatedAt
+    : ep.updatedAt;
+  const localRefDate = isoToLocalDateStr(refIso);
+  const compDate = ep.completedDate || localRefDate;
+  if (compDate !== todayStr && localRefDate !== todayStr) return false;
+  if (member.lastShiftEndedAt && refIso <= member.lastShiftEndedAt) {
     return false;
   }
   return true;
@@ -87,11 +113,13 @@ export function calculateEditorBandwidths(
       // QC = 0.5 (if same person also did 1st Edit, 0.5 + 0.5 = 1.0 total!)
       const isInitialQc =
         ep.qcEditorId === member.id ||
-        (ep.initialQcBy &&
-          ep.initialQcBy.trim().toLowerCase() === member.name.trim().toLowerCase());
-      const isFinalQc =
-        ep.qc1By &&
-        ep.qc1By.trim().toLowerCase() === member.name.trim().toLowerCase();
+        matchesMemberName(ep.initialQcBy, member);
+      const isFinalQc1 =
+        matchesMemberName(ep.qc1By, member) &&
+        (ep.edit1LinkColor === "GREEN" || ep.edit1LinkColor === "RED");
+      const isFinalQc2 =
+        matchesMemberName(ep.qc2By, member) &&
+        (ep.rev1LinkColor === "GREEN" || ep.rev1LinkColor === "RED");
 
       if (isInitialQc) {
         if (ep.initialQcStatus === "Qc done" || ep.edit1Status === "DONE") {
@@ -99,8 +127,12 @@ export function calculateEditorBandwidths(
         } else if (ep.initialQcStatus !== "FLAG") {
           activeQcCount += 1;
         }
-      } else if (isFinalQc) {
-        if (inCurrentShift) completedQcCount += 1;
+      }
+      if (isFinalQc1 && isCompletedInCurrentShift(ep, member, todayStr, true)) {
+        completedQcCount += 1;
+      }
+      if (isFinalQc2 && isCompletedInCurrentShift(ep, member, todayStr, true)) {
+        completedQcCount += 1;
       }
 
       // Revision 1 = 0.5

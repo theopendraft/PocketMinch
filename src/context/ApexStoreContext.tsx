@@ -27,7 +27,7 @@ import {
   SEED_TASK_REQUESTS,
   SEED_USERS,
 } from "@/lib/seedData";
-import { calculateEditorBandwidths } from "@/lib/bandwidth";
+import { calculateEditorBandwidths, getLocalTodayStr } from "@/lib/bandwidth";
 
 const STORAGE_KEY = "apex_task_hub_state_v7";
 
@@ -282,31 +282,28 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
-    // Subscribe to Realtime changes across all connected devices
-    const channel = supabase
-      .channel("apex-workspace-live")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "workspace_sync",
-          filter: "id=eq.apex-prod-v2",
-        },
-        (payload) => {
-          const row = payload.new as { state?: Record<string, unknown> } | null;
-          if (row?.state) {
-            applyRemoteState(row.state);
-            setSyncStatus("Live • Synced just now");
-          }
-        }
-      )
-      .subscribe();
+    // Reliable HTTPS polling sync (avoids noisy WebSocket errors on restricted networks)
+    let lastSeenUpdatedAt = "";
+    const pollInterval = setInterval(() => {
+      if (cancelled || document.visibilityState !== "visible") return;
+      supabase
+        ?.from("workspace_sync")
+        .select("state, updated_at")
+        .eq("id", "apex-prod-v2")
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (cancelled || error || !data?.state) return;
+          if (data.updated_at && data.updated_at === lastSeenUpdatedAt) return;
+          lastSeenUpdatedAt = data.updated_at || "";
+          applyRemoteState(data.state as Record<string, unknown>);
+          setSyncStatus("Live - Synced");
+        });
+    }, 12000);
 
     return () => {
       cancelled = true;
       authListener?.subscription.unsubscribe();
-      supabase?.removeChannel(channel);
+      clearInterval(pollInterval);
     };
   }, []);
 
@@ -1078,7 +1075,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     if (!show) return;
 
     const nowIso = new Date().toISOString();
-    const todayDateStr = nowIso.slice(0, 10);
+    const todayDateStr = getLocalTodayStr();
     const patch: Partial<EpisodeTask> = {
       reviewedAt: nowIso,
       completedDate: todayDateStr,
@@ -1201,7 +1198,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
 
     const show = shows.find((s) => s.id === ep.showId);
     const patch: Partial<EpisodeTask> = {};
-    const todayDateStr = new Date().toISOString().slice(0, 10);
+    const todayDateStr = getLocalTodayStr();
 
     if (stage === "qc") {
       patch.initialQcStatus =

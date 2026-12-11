@@ -109,8 +109,47 @@ export default function TeamMisPage() {
               ))}
             </div>
 
-            {/* Scrollable Compact 1-Line Member List */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-1 lg:flex-col lg:gap-1 lg:overflow-x-hidden lg:overflow-y-auto lg:pr-0.5 lg:pb-0">
+            {/* Mobile Dropdown Picker (replaces horizontal scroll) */}
+            <div className="lg:hidden">
+              <label
+                htmlFor="mobile-member-select"
+                className="mb-1 block text-[11px] font-medium text-[#52525B]"
+              >
+                Select Team Member
+              </label>
+              <select
+                id="mobile-member-select"
+                value={selectedEditorId}
+                onChange={(e) => setSelectedEditorId(e.target.value)}
+                className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-[13px] font-semibold text-[#111827] focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+              >
+                {filteredMembers.length === 0 ? (
+                  <option value="">No matching team members</option>
+                ) : (
+                  filteredMembers.map((b) => {
+                    const tag =
+                      b.editor.role === "bm"
+                        ? " · BM"
+                        : b.editor.seniority === "Junior"
+                        ? " · Jr"
+                        : "";
+                    const ratio =
+                      b.capacity > 0
+                        ? `${b.totalDailyLoad.toFixed(1)}/${b.capacity.toFixed(0)}`
+                        : `${b.totalDailyLoad.toFixed(1)} pts`;
+                    return (
+                      <option key={b.editor.id} value={b.editor.id}>
+                        {b.editor.name}
+                        {tag} ({ratio})
+                      </option>
+                    );
+                  })
+                )}
+              </select>
+            </div>
+
+            {/* Desktop Scrollable Compact 1-Line Member List */}
+            <div className="hidden lg:flex lg:flex-1 lg:flex-col lg:gap-1 lg:overflow-x-hidden lg:overflow-y-auto lg:pr-0.5">
               {filteredMembers.length === 0 ? (
                 <p className="w-full py-6 text-center text-[11px] text-slate-400">
                   No matching team members
