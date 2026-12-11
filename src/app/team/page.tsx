@@ -90,7 +90,7 @@ export default function TeamManagementPage() {
             return (
               <div
                 key={u.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:border-[#5B5FC7]/40 hover:shadow-md"
+                className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#CBD5E1]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">

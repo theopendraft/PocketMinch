@@ -295,20 +295,20 @@ export default function OverviewPage() {
         )}
 
         {/* Teams Admin Center 3-Column Health Row */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-900">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
+            <p className="text-[12px] font-medium text-[#52525B]">
               Production Completion
-            </h2>
-            <div className="mt-4 flex items-center justify-center">
+            </p>
+            <div className="mt-5 flex items-center justify-center">
               <div className="relative flex h-32 w-32 items-center justify-center">
                 <svg className="h-32 w-32 -rotate-90" viewBox="0 0 100 100">
                   <circle
                     cx="50"
                     cy="50"
                     r={radius}
-                    stroke="#EEF2FF"
-                    strokeWidth="10"
+                    stroke="#F1F5F9"
+                    strokeWidth="9"
                     fill="none"
                   />
                   <circle
@@ -316,7 +316,7 @@ export default function OverviewPage() {
                     cy="50"
                     r={radius}
                     stroke="#5B5FC7"
-                    strokeWidth="10"
+                    strokeWidth="9"
                     strokeLinecap="round"
                     fill="none"
                     strokeDasharray={circumference}
@@ -324,44 +324,44 @@ export default function OverviewPage() {
                   />
                 </svg>
                 <div className="absolute text-center">
-                  <p className="text-2xl font-bold text-slate-900">
+                  <p className="text-[26px] font-semibold tracking-[-0.03em] text-[#111827] tabular-nums">
                     {completionPct}%
                   </p>
-                  <p className="text-[10px] font-medium text-slate-400">
+                  <p className="text-[11px] font-medium text-[#9CA3AF]">
                     uploaded
                   </p>
                 </div>
               </div>
             </div>
-            <div className="mt-4 flex flex-wrap justify-center gap-3 text-[11px] text-slate-600">
+            <div className="mt-5 flex flex-wrap justify-center gap-3.5 text-[12px] text-[#52525B] tabular-nums">
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#5B5FC7]" />
+                <span className="h-2 w-2 rounded-full bg-[#5B5FC7]" />
                 Uploaded ({uploaded})
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                <span className="h-2 w-2 rounded-full bg-amber-400" />
                 In Progress ({inProgress})
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="h-2 w-2 rounded-full bg-slate-300" />
                 Unassigned ({unassigned})
               </span>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">
-                Shows & Pipelines
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">
+                Shows &amp; Pipelines
               </h2>
               <Link
                 href="/sheet"
-                className="text-xs font-semibold text-[#5B5FC7] hover:underline"
+                className="text-[12px] font-medium text-[#5B5FC7] hover:underline"
               >
                 Open Sheet
               </Link>
             </div>
-            <div className="space-y-3.5">
+            <div className="max-h-[230px] space-y-3.5 overflow-y-auto pr-1">
               {authorizedShows.map((show) => {
                 const eps = scopedEpisodes.filter((e) => e.showId === show.id);
                 const done = eps.filter((e) => e.uploadStatus === "YES").length;
@@ -369,15 +369,15 @@ export default function OverviewPage() {
                   eps.length > 0 ? Math.round((done / eps.length) * 100) : 0;
                 return (
                   <div key={show.id}>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800">
+                    <div className="flex items-center justify-between gap-2 text-[13px]">
+                      <span className="truncate font-medium text-[#111827]">
                         {show.tabName}
                       </span>
-                      <span className="font-mono text-slate-500">
+                      <span className="shrink-0 font-mono text-[12px] text-[#52525B] tabular-nums">
                         {done}/{eps.length} ({pct}%)
                       </span>
                     </div>
-                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
                       <div
                         className={`h-full rounded-full ${
                           pct === 100
@@ -395,37 +395,37 @@ export default function OverviewPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-900">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">
               Top Production Alerts
             </h2>
-            <div className="mt-4 space-y-4">
-              <div>
-                <p className="text-2xl font-bold text-rose-600">
+            <div className="mt-5 divide-y divide-[#F1F5F9]">
+              <div className="pb-3.5">
+                <p className="text-[26px] font-semibold leading-none tracking-[-0.03em] text-rose-600 tabular-nums">
                   {flagged.length}
                 </p>
-                <p className="text-xs text-slate-500">
-                  episodes currently red-flagged
+                <p className="mt-1 text-[12px] text-[#52525B]">
+                  Episodes currently red-flagged
                 </p>
               </div>
-              <div>
-                <p className="text-2xl font-bold text-[#5B5FC7]">
+              <div className="py-3.5">
+                <p className="text-[26px] font-semibold leading-none tracking-[-0.03em] text-[#111827] tabular-nums">
                   {unassigned}
                 </p>
-                <p className="text-xs text-slate-500">
-                  unassigned episodes waiting in Sheet
+                <p className="mt-1 text-[12px] text-[#52525B]">
+                  Unassigned episodes waiting in Sheet
                 </p>
               </div>
-              <div>
-                <p className="text-2xl font-bold text-emerald-600">
+              <div className="pt-3.5">
+                <p className="text-[26px] font-semibold leading-none tracking-[-0.03em] text-emerald-700 tabular-nums">
                   {
                     bandwidths.filter(
                       (b) => b.editor.presenceStatus === "available"
                     ).length
                   }
                 </p>
-                <p className="text-xs text-slate-500">
-                  team members currently Available
+                <p className="mt-1 text-[12px] text-[#52525B]">
+                  Team members currently available
                 </p>
               </div>
             </div>
@@ -433,7 +433,7 @@ export default function OverviewPage() {
         </div>
 
         {/* Active Red Flags Table */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Flag className="h-4 w-4 text-rose-500" />

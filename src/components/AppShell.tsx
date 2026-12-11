@@ -208,13 +208,13 @@ export function AppShell({
       : "Video Editor";
 
   const renderSidebarLinks = () => (
-    <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+    <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
       {sections.map((section) => (
         <div key={section}>
-          <p className="mb-1.5 px-3 text-[11px] font-semibold text-slate-400">
+          <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9CA3AF]">
             {section}
           </p>
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {visibleNav
               .filter((item) => item.section === section)
               .map((item) => {
@@ -225,18 +225,18 @@ export function AppShell({
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileNavOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] transition-colors ${
                       active
-                        ? "bg-[#5B5FC7] text-white shadow-sm shadow-[#5B5FC7]/25"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        ? "bg-white font-semibold text-[#111827] ring-1 ring-[#E2E8F0]"
+                        : "font-medium text-[#52525B] hover:bg-[#F1F5F9] hover:text-[#111827]"
                     }`}
                   >
                     <Icon
-                      className={`h-4 w-4 ${
-                        active ? "text-white" : "text-slate-400"
+                      className={`h-[18px] w-[18px] shrink-0 ${
+                        active ? "text-[#5B5FC7]" : "text-[#9CA3AF]"
                       }`}
                     />
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
@@ -248,29 +248,31 @@ export function AppShell({
 
   return (
     <div
-      className={`flex w-full overflow-x-clip bg-[#F5F6FA] text-slate-900 ${
+      className={`flex w-full overflow-x-clip bg-[#F8FAFC] text-[#111827] ${
         fullBleed ? "h-dvh overflow-hidden" : "min-h-screen"
       }`}
     >
-      {/* Desktop Left Sidebar (hidden on mobile) */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200/90 bg-white md:flex">
-        <div className="flex h-14 items-center gap-2.5 border-b border-slate-100 px-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B5FC7] text-white shadow-sm shadow-[#5B5FC7]/30">
+      {/* Quiet Apple/Linear Left Sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-r border-[#E2E8F0] bg-[#FAFAFC] md:flex">
+        <div className="flex h-15 items-center gap-2.5 border-b border-[#E2E8F0]/80 px-4">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111827] text-white">
             <Clapperboard className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-slate-900">
+            <p className="truncate text-[14px] font-semibold tracking-[-0.02em] text-[#111827]">
               PocketMinch
             </p>
-            <p className="truncate text-[11px] text-slate-400">{roleLabel}</p>
+            <p className="truncate text-[11px] font-medium text-[#9CA3AF]">
+              {roleLabel}
+            </p>
           </div>
         </div>
 
         {renderSidebarLinks()}
 
-        <div className="border-t border-slate-100 px-4 py-3">
-          <div className="flex items-center gap-2 text-[11px] text-slate-500">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+        <div className="border-t border-[#E2E8F0]/80 px-4 py-3">
+          <div className="flex items-center gap-2 text-[11px] font-medium text-[#52525B]">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
             <span className="truncate">{syncStatus}</span>
           </div>
         </div>
@@ -314,23 +316,23 @@ export function AppShell({
           fullBleed ? "h-full overflow-hidden" : ""
         }`}
       >
-        {/* Top Header */}
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-3 backdrop-blur-md sm:gap-4 sm:px-6">
+        {/* Frosted Apple/Linear Top Header */}
+        <header className="sticky top-0 z-20 flex h-15 shrink-0 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/85 px-4 backdrop-blur-md sm:gap-4 sm:px-7">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 md:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#52525B] hover:bg-[#F8FAFC] md:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-bold text-slate-900">
+              <h1 className="truncate text-[16px] font-semibold tracking-[-0.02em] text-[#111827] sm:text-[17px]">
                 {title}
               </h1>
               {subtitle && (
-                <p className="hidden truncate text-[11px] text-slate-500 sm:block">
+                <p className="hidden truncate text-[12px] text-[#52525B] sm:block">
                   {subtitle}
                 </p>
               )}

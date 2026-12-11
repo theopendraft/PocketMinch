@@ -31,53 +31,53 @@ export default function SettingsPage() {
       subtitle="Account profile, notifications, and Google Sheets two-way sync configuration"
       allowedRoles={["editor", "bm", "admin"]}
     >
-      <div className="mx-auto max-w-3xl space-y-5">
-        <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-          <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
+      <div className="mx-auto max-w-3xl space-y-6">
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
+          <div className="mb-4 flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">
             <User className="h-4 w-4 text-[#5B5FC7]" />
             Account Profile
           </div>
-          <div className="grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 text-[13px] sm:grid-cols-4">
             <div>
-              <p className="text-slate-400">Name</p>
-              <p className="mt-0.5 font-semibold text-slate-900">
+              <p className="text-[11px] font-medium text-[#9CA3AF]">Name</p>
+              <p className="mt-1 font-semibold text-[#111827]">
                 {currentUser?.name}
               </p>
             </div>
             <div>
-              <p className="text-slate-400">ID Tag</p>
-              <p className="mt-0.5 font-mono font-semibold text-[#5B5FC7]">
+              <p className="text-[11px] font-medium text-[#9CA3AF]">ID Tag</p>
+              <p className="mt-1 font-mono font-semibold text-[#5B5FC7]">
                 {currentUser?.editorId}
               </p>
             </div>
             <div>
-              <p className="text-slate-400">Role</p>
-              <p className="mt-0.5 font-semibold uppercase text-slate-700">
+              <p className="text-[11px] font-medium text-[#9CA3AF]">Role</p>
+              <p className="mt-1 font-semibold uppercase text-[#52525B]">
                 {currentUser?.role}
               </p>
             </div>
             <div>
-              <p className="text-slate-400">Email</p>
-              <p className="mt-0.5 truncate text-slate-600">
+              <p className="text-[11px] font-medium text-[#9CA3AF]">Email</p>
+              <p className="mt-1 truncate text-[#52525B]">
                 {currentUser?.email}
               </p>
             </div>
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Bell className="h-4 w-4 text-emerald-500" />
+              <div className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">
+                <Bell className="h-4 w-4 text-emerald-600" />
                 Browser Push Notifications
               </div>
-              <p className="mt-1 text-xs text-slate-500">{pushStatus}</p>
+              <p className="mt-1 text-[12px] text-[#52525B]">{pushStatus}</p>
             </div>
             <button
               type="button"
               onClick={enablePush}
-              className="rounded-xl bg-[#5B5FC7] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4B4FB5]"
+              className="rounded-lg bg-[#111827] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1F2937]"
             >
               Enable Push Alerts
             </button>
@@ -85,8 +85,8 @@ export default function SettingsPage() {
         </section>
 
         {currentUser?.role !== "editor" && (
-          <section className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+          <section className="space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-6">
+            <div className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">
               <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
               Google Sheets Two-Way Sync (PocketMinch)
             </div>

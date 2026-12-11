@@ -55,70 +55,70 @@ export function AnalyticsDashboard({
 
   return (
     <div className="space-y-6">
-      {/* Top KPI Cards */}
+      {/* Top KPI Cards — 1px Hairline + Tabular Nums */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+          <div className="flex items-center justify-between text-[12px] font-medium text-[#52525B]">
             <span>Total Episodes</span>
-            <Layers className="h-4 w-4 text-[#5B5FC7]" />
+            <Layers className="h-4 w-4 text-[#9CA3AF]" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
+          <p className="mt-2 text-[26px] font-semibold tracking-[-0.03em] text-[#111827] tabular-nums">
             {totalEpisodes}
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-[12px] text-[#9CA3AF] tabular-nums">
             {unassignedCount} unassigned
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+          <div className="flex items-center justify-between text-[12px] font-medium text-[#52525B]">
             <span>Final Uploaded</span>
-            <UploadCloud className="h-4 w-4 text-emerald-500" />
+            <UploadCloud className="h-4 w-4 text-emerald-600" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-emerald-600">
+          <p className="mt-2 text-[26px] font-semibold tracking-[-0.03em] text-emerald-700 tabular-nums">
             {uploadedCount}{" "}
-            <span className="text-sm font-normal text-slate-400">
+            <span className="text-[14px] font-medium text-[#9CA3AF]">
               ({overallCompletionPct}%)
             </span>
           </p>
-          <p className="mt-1 text-xs text-slate-400">
-            Synced with Apex Internal 2
+          <p className="mt-1 text-[12px] text-[#9CA3AF]">
+            PocketMinch live sync
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+          <div className="flex items-center justify-between text-[12px] font-medium text-[#52525B]">
             <span>Active Red Flags</span>
             <Flag className="h-4 w-4 text-rose-500" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-rose-600">
+          <p className="mt-2 text-[26px] font-semibold tracking-[-0.03em] text-rose-600 tabular-nums">
             {flaggedEpisodes.length}
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-[12px] text-[#9CA3AF]">
             Bandwidth auto-freed
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Studio TAT & SLA</span>
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+          <div className="flex items-center justify-between text-[12px] font-medium text-[#52525B]">
+            <span>Studio TAT &amp; SLA</span>
             <Clock className="h-4 w-4 text-amber-500" />
           </div>
-          <p className="mt-2 text-lg font-bold text-slate-900">
+          <p className="mt-2 text-[22px] font-semibold tracking-[-0.02em] text-[#111827] tabular-nums">
             {tat.avgEditHours !== null ? `${tat.avgEditHours}h` : "—"}{" "}
-            <span className="text-xs font-normal text-slate-400">edit</span>{" "}
+            <span className="text-[12px] font-normal text-[#9CA3AF]">edit</span>{" "}
             / {tat.avgQcHours !== null ? `${tat.avgQcHours}h` : "—"}{" "}
-            <span className="text-xs font-normal text-slate-400">QC</span>
+            <span className="text-[12px] font-normal text-[#9CA3AF]">QC</span>
           </p>
-          <p className="mt-1 text-xs text-rose-600">
-            {tat.overdueCount} episode(s) aged &gt; 24h • {eodSubmissions.length} EODs
+          <p className="mt-1 text-[12px] text-rose-600 tabular-nums">
+            {tat.overdueCount} aged &gt; 24h · {eodSubmissions.length} EODs
           </p>
         </div>
       </div>
 
       {/* Show Progress + Editor Efficiency MIS */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
           <div className="mb-4 flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-[#5B5FC7]" />
             <h3 className="text-sm font-bold text-slate-900">

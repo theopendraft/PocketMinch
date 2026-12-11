@@ -144,56 +144,64 @@ export default function EodPage() {
     >
       <div className="mx-auto max-w-6xl space-y-6">
         {/* Submit Own EOD Card (Available for Editors, BMs, AND Admins!) */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">
                 Today&apos;s Auto-Compiled EOD Summary — {currentUser?.name}
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="mt-0.5 text-[12px] text-[#52525B]">
                 Weighted scoring: Edit Only (0.5) · QC Only (0.5) · QC + Edit (1.0) · Revision (0.5)
               </p>
             </div>
             <button
               type="button"
               onClick={exportCsv}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#111827] transition-colors hover:bg-[#F8FAFC]"
             >
-              <Download className="h-3.5 w-3.5" /> Export My EOD CSV
+              <Download className="h-3.5 w-3.5 text-[#52525B]" /> Export My EOD CSV
             </button>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 text-center sm:grid-cols-5">
-            <div className="rounded-xl border border-slate-100 bg-[#F8F9FC] p-3.5">
-              <p className="text-xl font-bold text-emerald-600">{myEdit1Done}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <p className="text-[11px] font-medium text-[#52525B]">
                 1st Edits (0.5)
               </p>
+              <p className="mt-1 text-[24px] font-semibold tracking-[-0.03em] text-emerald-700 tabular-nums">
+                {myEdit1Done}
+              </p>
             </div>
-            <div className="rounded-xl border border-sky-100 bg-sky-50/50 p-3.5">
-              <p className="text-xl font-bold text-sky-600">{myTotalQcDone}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-sky-700">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <p className="text-[11px] font-medium text-[#52525B]">
                 QC Done (0.5)
               </p>
+              <p className="mt-1 text-[24px] font-semibold tracking-[-0.03em] text-sky-700 tabular-nums">
+                {myTotalQcDone}
+              </p>
             </div>
-            <div className="rounded-xl border border-slate-100 bg-[#F8F9FC] p-3.5">
-              <p className="text-xl font-bold text-amber-600">{myRevDone}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <p className="text-[11px] font-medium text-[#52525B]">
                 Revisions (0.5)
               </p>
+              <p className="mt-1 text-[24px] font-semibold tracking-[-0.03em] text-amber-700 tabular-nums">
+                {myRevDone}
+              </p>
             </div>
-            <div className="rounded-xl border border-slate-100 bg-[#F8F9FC] p-3.5">
-              <p className="text-xl font-bold text-rose-600">{myFlagged}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <p className="text-[11px] font-medium text-[#52525B]">
                 Flagged
               </p>
-            </div>
-            <div className="rounded-xl border border-[#5B5FC7]/20 bg-[#EEF2FF]/60 p-3.5">
-              <p className="font-mono text-xl font-bold text-[#5B5FC7]">
-                {weightedPts.toFixed(1)}
+              <p className="mt-1 text-[24px] font-semibold tracking-[-0.03em] text-rose-600 tabular-nums">
+                {myFlagged}
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-[#5B5FC7]">
+            </div>
+            <div className="rounded-xl border border-[#C7D2FE] bg-[#EEF2FF]/60 p-4">
+              <p className="text-[11px] font-semibold text-[#4338CA]">
                 Total Points
+              </p>
+              <p className="mt-1 font-mono text-[24px] font-semibold tracking-[-0.03em] text-[#4338CA] tabular-nums">
+                {weightedPts.toFixed(1)}
               </p>
             </div>
           </div>
@@ -237,7 +245,7 @@ export default function EodPage() {
         </div>
 
         {/* Submitted EOD Reports Table (Role-Scoped) */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-[#5B5FC7]" />
@@ -291,67 +299,67 @@ export default function EodPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="pb-2.5 font-semibold">Team Member</th>
-                    <th className="pb-2.5 font-semibold">Role</th>
-                    <th className="pb-2.5 font-semibold">Date</th>
-                    <th className="pb-2.5 font-semibold">Edits</th>
-                    <th className="pb-2.5 font-semibold">QC Done</th>
-                    <th className="pb-2.5 font-semibold">Revisions</th>
-                    <th className="pb-2.5 font-semibold">Flagged</th>
-                    <th className="pb-2.5 font-semibold">Total Pts</th>
-                    <th className="pb-2.5 font-semibold">Notes</th>
+                  <tr className="border-b border-[#E2E8F0] text-[12px] font-medium text-[#52525B]">
+                    <th className="pb-3 font-medium">Team Member</th>
+                    <th className="pb-3 font-medium">Role</th>
+                    <th className="pb-3 font-medium">Date</th>
+                    <th className="pb-3 text-right font-medium">Edits</th>
+                    <th className="pb-3 text-right font-medium">QC Done</th>
+                    <th className="pb-3 text-right font-medium">Revisions</th>
+                    <th className="pb-3 text-right font-medium">Flagged</th>
+                    <th className="pb-3 text-right font-medium">Total Pts</th>
+                    <th className="pb-3 pl-4 font-medium">Notes</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#F1F5F9]">
                   {visibleSubmissions.map((s) => {
                     const member = users.find((u) => u.id === s.editorId);
                     const subRole = s.submitterRole || member?.role || "editor";
                     return (
-                      <tr key={s.id} className="hover:bg-slate-50">
-                        <td className="py-3 font-semibold text-slate-900">
+                      <tr key={s.id} className="transition-colors hover:bg-[#F8FAFC]">
+                        <td className="py-3.5 font-medium text-[#111827]">
                           <div className="flex items-center gap-1.5">
                             <span>{s.editorName}</span>
                             {member?.seniority === "Junior" && (
-                              <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800">
+                              <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200/80">
                                 Jr
                               </span>
                             )}
-                            <span className="font-mono text-[10px] text-slate-400">
+                            <span className="font-mono text-[11px] text-[#9CA3AF]">
                               {s.editorTag}
                             </span>
                           </div>
                         </td>
-                        <td className="py-3">
+                        <td className="py-3.5">
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
                               subRole === "bm"
-                                ? "bg-indigo-50 text-indigo-700"
+                                ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80"
                                 : subRole === "admin"
-                                ? "bg-purple-50 text-purple-700"
+                                ? "bg-purple-50 text-purple-700 ring-1 ring-purple-200/80"
                                 : "bg-slate-100 text-slate-600"
                             }`}
                           >
                             {subRole}
                           </span>
                         </td>
-                        <td className="py-3 text-slate-500">{s.logDate}</td>
-                        <td className="py-3 font-semibold text-emerald-600">
+                        <td className="py-3.5 text-[#52525B] tabular-nums">{s.logDate}</td>
+                        <td className="py-3.5 text-right font-medium text-emerald-700 tabular-nums">
                           {s.edit1Completed}
                         </td>
-                        <td className="py-3 font-semibold text-sky-600">
+                        <td className="py-3.5 text-right font-medium text-sky-700 tabular-nums">
                           {s.qcCompleted || 0}
                         </td>
-                        <td className="py-3 font-semibold text-amber-600">
+                        <td className="py-3.5 text-right font-medium text-amber-700 tabular-nums">
                           {s.revCompleted}
                         </td>
-                        <td className="py-3 font-semibold text-rose-600">
+                        <td className="py-3.5 text-right font-medium text-rose-600 tabular-nums">
                           {s.flaggedCount}
                         </td>
-                        <td className="py-3 font-mono font-bold text-[#5B5FC7]">
+                        <td className="py-3.5 text-right font-mono font-semibold text-[#4338CA] tabular-nums">
                           {s.weightedPoints.toFixed(1)}
                         </td>
-                        <td className="py-3 text-slate-600">
+                        <td className="py-3.5 pl-4 text-[#52525B]">
                           {s.notes || "—"}
                         </td>
                       </tr>

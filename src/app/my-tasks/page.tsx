@@ -406,12 +406,12 @@ export default function MyTasksPage() {
 
     const stagePill =
       item.kind === "bm_qc"
-        ? "bg-teal-600 text-white"
+        ? "bg-teal-50 text-teal-700 ring-1 ring-teal-200/80"
         : item.kind === "qc"
-        ? "bg-sky-500 text-white"
+        ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200/80"
         : item.kind === "edit1"
-        ? "bg-[#5B5FC7] text-white"
-        : "bg-rose-500 text-white";
+        ? "bg-[#EEF2FF] text-[#4338CA] ring-1 ring-[#C7D2FE]/80"
+        : "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80";
 
     const stageLabel =
       item.kind === "bm_qc"
@@ -452,16 +452,16 @@ export default function MyTasksPage() {
           setDraggingKey(null);
           setDragOverCol(null);
         }}
-        className={`rounded-2xl border bg-white p-4 shadow-sm transition ${
+        className={`rounded-2xl border bg-white p-4 transition-colors ${
           layout === "BOARD" ? "cursor-grab active:cursor-grabbing" : ""
         } ${
           isDragging
-            ? "scale-[0.98] border-[#5B5FC7] opacity-50 shadow-lg"
+            ? "scale-[0.98] border-[#5B5FC7] opacity-60 shadow-lg"
             : isRedCard
-            ? "border-rose-200 hover:border-rose-300 hover:shadow-md"
+            ? "border-rose-200 hover:border-rose-300"
             : isGreenCard
-            ? "border-emerald-200 hover:border-emerald-300 hover:shadow-md"
-            : "border-slate-200/90 hover:border-[#5B5FC7]/40 hover:shadow-md"
+            ? "border-emerald-200 hover:border-emerald-300"
+            : "border-[#E2E8F0] hover:border-[#CBD5E1]"
         }`}
       >
         <div className="flex items-center justify-between gap-2">

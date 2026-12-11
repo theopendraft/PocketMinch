@@ -62,7 +62,7 @@ export default function TeamMisPage() {
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Compact Searchable + Filterable Sticky Roster */}
         <aside className="lg:col-span-3">
-          <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100vh-140px)]">
+          <div className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-3.5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-140px)]">
             <div className="mb-2 flex items-center justify-between px-1 text-xs font-bold text-slate-800">
               <span className="flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5 text-[#5B5FC7]" />
@@ -165,12 +165,12 @@ export default function TeamMisPage() {
                       </div>
 
                       <span
-                        className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                        className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                           isOver
-                            ? "bg-rose-50 text-rose-600"
+                            ? "bg-rose-50 text-rose-700"
                             : isMet
                             ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-600"
+                            : "bg-slate-100 text-[#52525B]"
                         }`}
                       >
                         {b.capacity > 0

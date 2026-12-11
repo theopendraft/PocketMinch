@@ -719,7 +719,7 @@ export default function ProductionSheetPage() {
           <button
             type="button"
             onClick={handleOpenConnectModal}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+            className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
             title="Connect any new Google Sheet in 2 clicks — zero Apps Script needed"
           >
             <Link2 className="h-3.5 w-3.5" />
@@ -1251,15 +1251,15 @@ export default function ProductionSheetPage() {
                             "edit1"
                           );
                         }}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold focus:outline-none ${
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold focus:outline-none ${
                           ep.edit1Status === "DONE"
-                            ? "bg-emerald-600 text-white"
+                            ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
                             : ep.edit1Status === "FLAG"
-                            ? "bg-rose-600 text-white"
+                            ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80"
                             : ep.edit1Status === "IN_PROGRESS"
-                            ? "bg-sky-100 text-sky-700"
+                            ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200/80"
                             : ep.edit1Status === "PAUSED"
-                            ? "bg-amber-100 text-amber-800"
+                            ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80"
                             : "bg-slate-100 text-slate-600"
                         }`}
                       >

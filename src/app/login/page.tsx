@@ -107,15 +107,14 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#F2F4F8] px-4 py-10 text-slate-900">
-      {/* Subtle Microsoft Fluent Acrylic Mesh Background */}
-      <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#5B5FC7]/12 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-emerald-400/12 blur-3xl" />
-      <div className="pointer-events-none absolute left-1/2 top-1/3 h-80 w-80 -translate-x-1/2 rounded-full bg-sky-300/10 blur-3xl" />
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#F8FAFC] px-4 py-10 text-[#111827]">
+      {/* Subtle Apple/Linear Ambient Glow */}
+      <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#5B5FC7]/8 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-emerald-400/8 blur-3xl" />
 
       <div className="relative z-10 w-full max-w-[440px] animate-slide-up">
-        {/* Main Microsoft-Style Auth Card */}
-        <div className="relative overflow-hidden rounded-xl border border-slate-200/90 bg-white p-8 shadow-xl shadow-slate-300/40 sm:p-10">
+        {/* Main Auth Card — 1px Hairline + Subtle Floating Elevation */}
+        <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-8 shadow-lg shadow-slate-200/50 sm:p-10">
           {/* Top Verifying Shimmer Bar */}
           {isVerifying && (
             <div className="skeleton-shimmer absolute left-0 right-0 top-0 h-1 bg-[#5B5FC7]" />
@@ -123,10 +122,10 @@ export default function LoginPage() {
 
           {/* Brand Header */}
           <div className="mb-6 flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#5B5FC7] text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111827] text-white">
               <Clapperboard className="h-4 w-4" />
             </div>
-            <span className="text-sm font-bold tracking-tight text-slate-800">
+            <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#111827]">
               PocketMinch
             </span>
           </div>
