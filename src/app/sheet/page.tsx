@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AppShell, getPresenceDot } from "@/components/AppShell";
 import { EpisodeDrawer } from "@/components/EpisodeDrawer";
+import { sanitizeExternalUrl } from "@/lib/safeUrl";
 import { useApexStore } from "@/context/ApexStoreContext";
 import {
   checkAllocationWarning,
@@ -103,16 +104,18 @@ function InlineLinkCell({
           >
             {value.replace(/^https?:\/\//, "")}
           </span>
-          <a
-            href={value}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="shrink-0 rounded p-0.5 opacity-60 hover:bg-black/10 hover:opacity-100"
-            title="Open link in new tab"
-          >
-            <ExternalLink className="h-3 w-3" />
-          </a>
+          {sanitizeExternalUrl(value) && (
+            <a
+              href={sanitizeExternalUrl(value)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="shrink-0 rounded p-0.5 opacity-60 hover:bg-black/10 hover:opacity-100"
+              title="Open link in new tab"
+            >
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
         </>
       ) : (
         <span className="text-[11px] text-slate-300 group-hover:text-slate-400">

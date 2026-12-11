@@ -1,7 +1,13 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { SEED_USERS } from "@/lib/seedData";
 import { EpisodeTask, ShowTab, UserProfile } from "@/types/apex";
+
+function timingSafeMatch(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
 
 function getSupabaseServer() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -18,12 +24,11 @@ function getSupabaseServer() {
 export async function GET() {
   try {
     const appsScriptUrl = process.env.GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
-    const secret =
-      process.env.SHEET_WEBHOOK_SECRET || "apex-pocket-sync-2026-secure-key";
+    const secret = process.env.SHEET_WEBHOOK_SECRET || "";
 
-    if (!appsScriptUrl || appsScriptUrl.includes("your-deployment-id")) {
+    if (!appsScriptUrl || appsScriptUrl.includes("your-deployment-id") || !secret) {
       return NextResponse.json(
-        { error: "GOOGLE_APPS_SCRIPT_WEBHOOK_URL is not configured on server." },
+        { error: "Google Apps Script webhook is not configured on server." },
         { status: 400 }
       );
     }
@@ -251,10 +256,13 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const expectedSecret =
-      process.env.SHEET_WEBHOOK_SECRET || "apex-pocket-sync-2026-secure-key";
+    const expectedSecret = process.env.SHEET_WEBHOOK_SECRET || "";
 
-    if (body.secret !== expectedSecret) {
+    if (
+      !expectedSecret ||
+      typeof body.secret !== "string" ||
+      !timingSafeMatch(body.secret, expectedSecret)
+    ) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

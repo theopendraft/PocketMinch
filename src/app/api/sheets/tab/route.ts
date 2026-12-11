@@ -26,9 +26,20 @@ export async function POST(req: NextRequest) {
     const tabName = String(body.tabName || "").trim();
     const rows: string[][] = Array.isArray(body.rows) ? body.rows : [];
 
-    if (!spreadsheetId || !tabName) {
+    if (
+      !spreadsheetId ||
+      !/^[a-zA-Z0-9-_]{20,120}$/.test(spreadsheetId) ||
+      !tabName ||
+      tabName.length > 100
+    ) {
       return NextResponse.json(
-        { ok: false, error: "spreadsheetId and tabName are required" },
+        { ok: false, error: "Valid spreadsheetId and tabName are required" },
+        { status: 400 }
+      );
+    }
+    if (rows.length > 500) {
+      return NextResponse.json(
+        { ok: false, error: "Maximum 500 rows per append request" },
         { status: 400 }
       );
     }

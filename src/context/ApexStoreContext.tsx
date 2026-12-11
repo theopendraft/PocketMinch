@@ -166,6 +166,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
   );
   const isRemoteApplyingRef = useRef(false);
   const initialMountSyncedRef = useRef(false);
+  const lastLocalMutationAtRef = useRef<number>(0);
   const clientIdRef = useRef(`c-${Math.random().toString(36).slice(2, 10)}`);
 
   // 1. Load from localStorage first (instant paint), then hydrate & subscribe to Supabase Realtime
@@ -283,10 +284,12 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
-    // Reliable HTTPS polling sync (avoids noisy WebSocket errors on restricted networks)
+    // Reliable HTTPS polling sync (avoids noisy WebSocket errors & race conditions with local edits)
     let lastSeenUpdatedAt = "";
     const pollInterval = setInterval(() => {
       if (cancelled || document.visibilityState !== "visible") return;
+      // Skip applying remote poll if user just made a local edit within the last 4 seconds
+      if (Date.now() - lastLocalMutationAtRef.current < 4000) return;
       supabase
         ?.from("workspace_sync")
         .select("state, updated_at")
@@ -294,6 +297,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         .maybeSingle()
         .then(({ data, error }) => {
           if (cancelled || error || !data?.state) return;
+          if (Date.now() - lastLocalMutationAtRef.current < 4000) return;
           if (data.updated_at && data.updated_at === lastSeenUpdatedAt) return;
           lastSeenUpdatedAt = data.updated_at || "";
           applyRemoteState(data.state as Record<string, unknown>);
@@ -340,6 +344,8 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       initialMountSyncedRef.current = true;
       return;
     }
+
+    lastLocalMutationAtRef.current = Date.now();
 
     const timer = setTimeout(() => {
       supabase
