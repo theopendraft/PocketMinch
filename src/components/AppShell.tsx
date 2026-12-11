@@ -561,8 +561,8 @@ export function AppShell({
         )}
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 flex h-14 items-center justify-around border-t border-slate-200 bg-white/95 px-2 backdrop-blur-md md:hidden">
+      {/* Native-Style Mobile Bottom Navigation Bar (iOS Safe-Area Ready) */}
+      <nav className="pb-safe fixed bottom-0 left-0 right-0 z-30 flex min-h-[58px] items-center justify-around border-t border-[#E2E8F0] bg-white/92 px-2 pt-1.5 backdrop-blur-xl md:hidden">
         {mobileBottomNav.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
@@ -570,11 +570,13 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-semibold ${
-                active ? "text-[#5B5FC7]" : "text-slate-500"
+              className={`flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-semibold transition-colors ${
+                active
+                  ? "bg-[#0071E3]/8 text-[#0071E3]"
+                  : "text-[#52525B] active:bg-[#F1F5F9]"
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-[18px] w-[18px]" />
               <span>{item.shortLabel}</span>
             </Link>
           );
