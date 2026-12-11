@@ -88,7 +88,7 @@ export const SEED_USERS: UserProfile[] = [
     active: true,
   },
 
-  // Editors (Senior & Junior — using maximum daily bandwidth)
+  // Editors (Senior & Junior - using maximum daily bandwidth)
   {
     id: "u-farooq",
     email: "farooq@apexstudio.in",
@@ -315,21 +315,21 @@ export const SEED_USERS: UserProfile[] = [
 export const SEED_SHOWS: ShowTab[] = [
   {
     id: "show-phoenix",
-    brandName: "Pocket — Apex Internal 2",
+    brandName: "Pocket - Apex Internal 2",
     tabName: "Pheonix System",
     targetEpisodes: 40,
     ownerBmId: "u-bm",
   },
   {
     id: "show-godseed",
-    brandName: "Pocket — Apex Internal 2",
+    brandName: "Pocket - Apex Internal 2",
     tabName: "Godseed",
     targetEpisodes: 25,
     ownerBmId: "u-bm",
   },
   {
     id: "show-revenge",
-    brandName: "Pocket — Apex Internal 2",
+    brandName: "Pocket - Apex Internal 2",
     tabName: "Revenge Marriage",
     targetEpisodes: 30,
     ownerBmId: "u-bm2",
@@ -803,7 +803,7 @@ export const SEED_NOTIFICATIONS: AppNotification[] = [
     episodeId: "ep-218",
     type: "assigned",
     title: "Revision 1 Assigned (0.5 slot)",
-    message: "Akanksha assigned you Revision 1 on Pheonix System — EP 218 (Task #115773).",
+    message: "Akanksha assigned you Revision 1 on Pheonix System - EP 218 (Task #115773).",
     read: false,
     createdAt: nowIso,
   },
@@ -812,7 +812,7 @@ export const SEED_NOTIFICATIONS: AppNotification[] = [
     userId: "u-bm",
     episodeId: "ep-216",
     type: "flagged",
-    title: "Red Flag — EP 216",
+    title: "Red Flag - EP 216",
     message: "Ayush (ED-04) flagged EP 216 (Pheonix System): Audio desync & missing B-roll.",
     read: false,
     createdAt: nowIso,
@@ -852,7 +852,7 @@ export const SEED_COMMENTS: EpisodeComment[] = [
     authorName: "Akanksha",
     authorRole: "bm",
     timestampTag: "01:42",
-    message: "Background score spikes slightly over dialogue — please duck by -4dB.",
+    message: "Background score spikes slightly over dialogue - please duck by -4dB.",
     createdAt: hoursAgoIso(3),
   },
   {

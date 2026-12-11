@@ -69,7 +69,7 @@ export default function TeamManagementPage() {
   return (
     <AppShell
       title="Team & Bandwidth"
-      subtitle="Admin directory — add Editors/BMs, assign roles, scope shows, and configure daily bandwidth"
+      subtitle="Admin directory - add Editors/BMs, assign roles, scope shows, and configure daily bandwidth"
       allowedRoles={["admin"]}
       headerRight={
         <button

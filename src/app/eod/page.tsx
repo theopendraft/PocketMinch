@@ -138,7 +138,7 @@ export default function EodPage() {
           ? "Submit your EOD and review all Editor & Brand Manager daily EOD logs"
           : currentUser?.role === "bm"
           ? "Submit your own BM QC EOD report and review all Editor EOD logs"
-          : "Auto-compiled from your Daily Tasks (Edits + QC + Revisions) — zero manual EOD sheet typing"
+          : "Auto-compiled from your Daily Tasks (Edits + QC + Revisions) - zero manual EOD sheet typing"
       }
       allowedRoles={["editor", "bm", "admin"]}
     >
@@ -148,7 +148,7 @@ export default function EodPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">
-                Today&apos;s Auto-Compiled EOD Summary — {currentUser?.name}
+                Today&apos;s Auto-Compiled EOD Summary - {currentUser?.name}
               </h2>
               <p className="mt-0.5 text-[12px] text-[#52525B]">
                 Weighted scoring: Edit Only (0.5) · QC Only (0.5) · QC + Edit (1.0) · Revision (0.5)
@@ -360,7 +360,7 @@ export default function EodPage() {
                           {s.weightedPoints.toFixed(1)}
                         </td>
                         <td className="py-3.5 pl-4 text-[#52525B]">
-                          {s.notes || "—"}
+                          {s.notes || "-"}
                         </td>
                       </tr>
                     );

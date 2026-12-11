@@ -119,7 +119,7 @@ export function EditorActivityExplorer({ editorId }: EditorActivityExplorerProps
           date: dateStr,
         });
       }
-      // Initial QC (0.5 — stacks with 1st Edit 0.5 to equal 1.0 when same person!)
+      // Initial QC (0.5 - stacks with 1st Edit 0.5 to equal 1.0 when same person!)
       const didInitialQc =
         (ep.qcEditorId === editorId ||
           (targetNameLower &&
@@ -260,7 +260,7 @@ export function EditorActivityExplorer({ editorId }: EditorActivityExplorerProps
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              {targetEditor?.name} ({targetEditor?.editorId}) — Daily Output Activity
+              {targetEditor?.name} ({targetEditor?.editorId}) - Daily Output Activity
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
               Click any tile to filter tasks completed on that date, or select a
@@ -521,7 +521,7 @@ export function EditorActivityExplorer({ editorId }: EditorActivityExplorerProps
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-400">-</span>
                       )}
                     </td>
                   </tr>

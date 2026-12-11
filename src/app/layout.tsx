@@ -18,7 +18,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PocketMinch — Video Production & Task Manager",
+  title: "PocketMinch - Video Production & Task Manager",
   description:
     "PocketMinch production workspace with Google Sheets two-way sync, weighted editor bandwidth, drag-and-drop Kanban, and GitHub activity history.",
 };

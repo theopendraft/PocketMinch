@@ -464,9 +464,9 @@ export default function ProductionSheetPage() {
     );
     const lines = uploadedEps.map((e) => {
       const finalLink = e.rev2Link || e.rev1Link || e.edit1Link || "Uploaded";
-      return `EP ${e.epNo} (Task #${e.taskId}) — ${finalLink}`;
+      return `EP ${e.epNo} (Task #${e.taskId}) - ${finalLink}`;
     });
-    const text = `${activeShow?.tabName || "Show"} — Final Uploaded Links (${uploadedEps.length}):\n${
+    const text = `${activeShow?.tabName || "Show"} - Final Uploaded Links (${uploadedEps.length}):\n${
       lines.length > 0 ? lines.join("\n") : "No uploaded episodes yet."
     }`;
     navigator.clipboard?.writeText(text);
@@ -643,7 +643,7 @@ export default function ProductionSheetPage() {
     const created = addShowTab(
       newShowName.trim(),
       activeBrand === "ALL"
-        ? brands[0] || "Pocket — Apex Internal 2"
+        ? brands[0] || "Pocket - Apex Internal 2"
         : activeBrand,
       count,
       newShowPriority
@@ -720,7 +720,7 @@ export default function ProductionSheetPage() {
             type="button"
             onClick={handleOpenConnectModal}
             className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
-            title="Connect any new Google Sheet in 2 clicks — zero Apps Script needed"
+            title="Connect any new Google Sheet in 2 clicks - zero Apps Script needed"
           >
             <Link2 className="h-3.5 w-3.5" />
             Connect Google Sheet
@@ -966,7 +966,7 @@ export default function ProductionSheetPage() {
               No show tabs in this workbook yet.
             </p>
             <p className="mt-1 text-xs text-slate-400">
-              Click below to create your first Show tab — PocketMinch will stamp the 19-column template onto both this app and your attached Google Sheet.
+              Click below to create your first Show tab - PocketMinch will stamp the 19-column template onto both this app and your attached Google Sheet.
             </p>
             <button
               type="button"
@@ -1192,7 +1192,7 @@ export default function ProductionSheetPage() {
                         className="w-full min-w-[125px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-800 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
                       >
                         <option value="">
-                          {ep.initialQcBy ? ep.initialQcBy : "— Assign QC —"}
+                          {ep.initialQcBy ? ep.initialQcBy : "- Assign QC -"}
                         </option>
                         {qcTeam.map((member) => (
                           <option key={member.id} value={member.id}>
@@ -1211,7 +1211,7 @@ export default function ProductionSheetPage() {
                         }
                         className="w-full min-w-[130px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium text-slate-900 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
                       >
-                        <option value="">— Unassigned —</option>
+                        <option value="">- Unassigned -</option>
                         {editors.map((ed) => (
                           <option key={ed.id} value={ed.id}>
                             {formatMemberOption(ed)}
@@ -1357,7 +1357,7 @@ export default function ProductionSheetPage() {
                         }
                         className="w-28 rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-800 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
                       >
-                        <option value="">— QC By —</option>
+                        <option value="">- QC By -</option>
                         {qcTeam.map((m) => (
                           <option key={m.id} value={m.name}>
                             {m.name} ({m.role.toUpperCase()})
@@ -1375,7 +1375,7 @@ export default function ProductionSheetPage() {
                         }
                         className="w-full min-w-[130px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-800 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
                       >
-                        <option value="">— None —</option>
+                        <option value="">- None -</option>
                         {editors.map((ed) => (
                           <option key={ed.id} value={ed.id}>
                             {formatMemberOption(ed)}
@@ -1433,7 +1433,7 @@ export default function ProductionSheetPage() {
                         }
                         className="w-full min-w-[120px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-800 hover:border-slate-300 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
                       >
-                        <option value="">— None —</option>
+                        <option value="">- None -</option>
                         {editors.map((ed) => (
                           <option key={ed.id} value={ed.id}>
                             {formatMemberOption(ed)}
@@ -1487,7 +1487,7 @@ export default function ProductionSheetPage() {
                         }
                         className="w-28 rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-slate-800 hover:border-slate-300 focus:bg-white focus:outline-none"
                       >
-                        <option value="">—</option>
+                        <option value="">-</option>
                         {editors.map((ed) => (
                           <option key={ed.id} value={ed.id}>
                             {ed.name}
@@ -1984,7 +1984,7 @@ export default function ProductionSheetPage() {
               Create New Show (2-Click Setup)
             </h3>
             <p className="mt-1 text-xs text-slate-500">
-              Creates the Show tab and automatically adds its episodes — no Google Apps Script needed.
+              Creates the Show tab and automatically adds its episodes - no Google Apps Script needed.
             </p>
             <div className="mt-4 space-y-3 text-xs">
               <div>
@@ -2204,7 +2204,7 @@ export default function ProductionSheetPage() {
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900">
-                BM Review — EP {reviewModal.ep.epNo} ({reviewModal.stage.toUpperCase()})
+                BM Review - EP {reviewModal.ep.epNo} ({reviewModal.stage.toUpperCase()})
               </h3>
               <button
                 type="button"
@@ -2258,7 +2258,7 @@ export default function ProductionSheetPage() {
                   onChange={(e) => setReviewAssignEditorId(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-2.5 py-2 text-slate-900"
                 >
-                  <option value="">— Select Editor —</option>
+                  <option value="">- Select Editor -</option>
                   {bandwidths.map((b) => (
                     <option key={b.editor.id} value={b.editor.id}>
                       {b.editor.name} ({b.editor.editorId}) •{" "}
@@ -2357,7 +2357,7 @@ export default function ProductionSheetPage() {
 
             {autoAssignProposals.length === 0 ? (
               <p className="my-6 rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">
-                No eligible matches right now — either all rows are assigned, or
+                No eligible matches right now - either all rows are assigned, or
                 no Available editors have open capacity.
               </p>
             ) : (
@@ -2447,7 +2447,7 @@ export default function ProductionSheetPage() {
             <input
               value={newBrandName}
               onChange={(e) => setNewBrandName(e.target.value)}
-              placeholder="e.g. Kuku FM — Internal"
+              placeholder="e.g. Kuku FM - Internal"
               className="mt-3 w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-2 text-xs text-slate-900 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
               required
               autoFocus
@@ -2488,7 +2488,7 @@ export default function ProductionSheetPage() {
                   Connect Any Google Sheet (No Apps Script!)
                 </h3>
                 <p className="mt-0.5 text-[11px] text-slate-500">
-                  Add any new monthly or brand sheet in 10 seconds — auto-imports all Show tabs and writes updates back live.
+                  Add any new monthly or brand sheet in 10 seconds - auto-imports all Show tabs and writes updates back live.
                 </p>
               </div>
               <button

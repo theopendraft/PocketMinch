@@ -157,7 +157,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
   const [taskRequests, setTaskRequests] =
     useState<TaskRequest[]>(SEED_TASK_REQUESTS);
   const [extraBrands, setExtraBrands] = useState<string[]>([
-    "Pocket — Apex Internal 2",
+    "Pocket - Apex Internal 2",
   ]);
   const [workbooks, setWorkbooks] = useState<ConnectedWorkbook[]>([]);
   const [syncStatus, setSyncStatus] = useState<string>(
@@ -601,8 +601,8 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         workbookTitle: wb.title,
         message:
           addedCount > 0
-            ? `Connected "${wb.title}" — ${incomingShows.length} tab(s), ${addedCount} new episode(s) imported.`
-            : `Synced "${wb.title}" — all ${incomingShows.length} tab(s) up to date (in-app edits preserved).`,
+            ? `Connected "${wb.title}" - ${incomingShows.length} tab(s), ${addedCount} new episode(s) imported.`
+            : `Synced "${wb.title}" - all ${incomingShows.length} tab(s) up to date (in-app edits preserved).`,
       };
     } catch {
       setSyncStatus("Google Sheet connection failed");
@@ -669,7 +669,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     setUsers((prev) => [...prev, newUser]);
     pushEvent(
       "system",
-      "—",
+      "-",
       "Team",
       "sync",
       "team_change",
@@ -690,7 +690,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     priority: ShowPriority = "MEDIUM"
   ) => {
     if (!currentUser || currentUser.role === "editor") return null;
-    const cleanBrand = brandName.trim() || "Pocket — Apex Internal 2";
+    const cleanBrand = brandName.trim() || "Pocket - Apex Internal 2";
     const matchedWb = workbooks.find(
       (w) => w.title.trim().toLowerCase() === cleanBrand.toLowerCase()
     );
@@ -1018,7 +1018,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       pushNotification(
         newEditor.id,
         isRealloc ? "reallocated" : "assigned",
-        `${isRealloc ? "Task Reallocated" : "New Task"} — ${show.tabName} EP ${ep.epNo}`,
+        `${isRealloc ? "Task Reallocated" : "New Task"} - ${show.tabName} EP ${ep.epNo}`,
         `${currentUser.name} assigned you ${stageLabel} (Task #${ep.taskId}).`,
         ep.id
       );
@@ -1028,7 +1028,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       pushNotification(
         prevEditorId,
         "reallocated",
-        `Task Reallocated — EP ${ep.epNo}`,
+        `Task Reallocated - EP ${ep.epNo}`,
         `${show.tabName} EP ${ep.epNo} (${stageLabel}) moved to ${newEditor?.name || "Unassigned"}.`,
         ep.id
       );
@@ -1138,7 +1138,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       pushNotification(
         nextEditor.id,
         "qc_remark",
-        `Revision Remarks Assigned — ${show.tabName} EP ${ep.epNo}`,
+        `Revision Remarks Assigned - ${show.tabName} EP ${ep.epNo}`,
         `${currentUser.name} marked ${stage.toUpperCase()} RED with remark: "${
           remark || "Changes requested"
         }" and assigned you the revision (0.5 slot).`,
@@ -1279,7 +1279,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         pushNotification(
           show.ownerBmId,
           "flagged",
-          `Red Flag — ${show.tabName} EP ${ep.epNo}`,
+          `Red Flag - ${show.tabName} EP ${ep.epNo}`,
           `${currentUser.name} (${currentUser.editorId}) flagged ${stage.toUpperCase()}: "${flagReason}".`,
           ep.id
         );
@@ -1287,7 +1287,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         pushNotification(
           show.ownerBmId,
           "assigned",
-          `Ready for Review — ${show.tabName} EP ${ep.epNo}`,
+          `Ready for Review - ${show.tabName} EP ${ep.epNo}`,
           `${currentUser.name} submitted ${stage.toUpperCase()} link for your QC approval.`,
           ep.id
         );
@@ -1385,7 +1385,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         pushNotification(
           mgr.id,
           "eod",
-          `EOD Submitted — ${currentUser.name} (${currentUser.editorId})`,
+          `EOD Submitted - ${currentUser.name} (${currentUser.editorId})`,
           `${edit1Completed} Edits, ${qcCompleted} QCs, ${revCompleted} Revisions (${entry.weightedPoints} pts).`
         )
       );
@@ -1437,7 +1437,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
       pushNotification(
         show.ownerBmId,
         "qc_remark",
-        `New Comment — ${show.tabName} EP ${ep.epNo}`,
+        `New Comment - ${show.tabName} EP ${ep.epNo}`,
         `${currentUser.name}: "${newComment.message}"`,
         ep.id
       );
@@ -1471,7 +1471,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
         pushNotification(
           mgr.id,
           "assigned",
-          `Task Requested — ${currentUser.name} (${currentUser.editorId})`,
+          `Task Requested - ${currentUser.name} (${currentUser.editorId})`,
           `${currentUser.name} is ready for work: "${req.note}"`
         )
       );
@@ -1566,7 +1566,7 @@ export function ApexStoreProvider({ children }: { children: React.ReactNode }) {
     setEodSubmissions([]);
     setComments(SEED_COMMENTS);
     setTaskRequests(SEED_TASK_REQUESTS);
-    setExtraBrands(["Pocket — Apex Internal 2"]);
+    setExtraBrands(["Pocket - Apex Internal 2"]);
   };
 
   return (

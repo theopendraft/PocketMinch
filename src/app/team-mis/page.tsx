@@ -55,7 +55,7 @@ export default function TeamMisPage() {
 
   return (
     <AppShell
-      title="Team MIS — Member Work History"
+      title="Team MIS - Member Work History"
       subtitle="Select any team member to inspect their GitHub activity tiles, completed episodes, and show-wise output"
       allowedRoles={["bm", "admin"]}
     >

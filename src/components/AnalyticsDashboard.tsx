@@ -48,14 +48,14 @@ export function AnalyticsDashboard({
   const tat = computeStudioTat(episodes);
 
   const getUserName = (id: string | null) => {
-    if (!id) return "—";
+    if (!id) return "-";
     const u = users.find((x) => x.id === id);
     return u ? `${u.name} (${u.editorId})` : id;
   };
 
   return (
     <div className="space-y-6">
-      {/* Top KPI Cards — 1px Hairline + Tabular Nums */}
+      {/* Top KPI Cards - 1px Hairline + Tabular Nums */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
           <div className="flex items-center justify-between text-[12px] font-medium text-[#52525B]">
@@ -105,9 +105,9 @@ export function AnalyticsDashboard({
             <Clock className="h-4 w-4 text-amber-500" />
           </div>
           <p className="mt-2 text-[22px] font-semibold tracking-[-0.02em] text-[#111827] tabular-nums">
-            {tat.avgEditHours !== null ? `${tat.avgEditHours}h` : "—"}{" "}
+            {tat.avgEditHours !== null ? `${tat.avgEditHours}h` : "-"}{" "}
             <span className="text-[12px] font-normal text-[#9CA3AF]">edit</span>{" "}
-            / {tat.avgQcHours !== null ? `${tat.avgQcHours}h` : "—"}{" "}
+            / {tat.avgQcHours !== null ? `${tat.avgQcHours}h` : "-"}{" "}
             <span className="text-[12px] font-normal text-[#9CA3AF]">QC</span>
           </p>
           <p className="mt-1 text-[12px] text-rose-600 tabular-nums">
@@ -232,7 +232,7 @@ export function AnalyticsDashboard({
                           {b.firstPassApprovalPct}%
                         </span>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-400">-</span>
                       )}
                     </td>
                     <td className="py-2.5">

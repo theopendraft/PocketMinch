@@ -448,7 +448,7 @@ export default function OverviewPage() {
           </div>
           {flagged.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-400">
-              No active red flags right now — all pipelines healthy!
+              No active red flags right now - all pipelines healthy!
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -740,7 +740,7 @@ export default function OverviewPage() {
                       >
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-slate-900">
-                            {t.showName} — EP {t.epNo}
+                            {t.showName} - EP {t.epNo}
                           </p>
                           <p className="text-[10px] text-slate-500">
                             {t.stage} ({t.weight} pts) · #{t.taskId}

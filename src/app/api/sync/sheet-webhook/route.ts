@@ -309,7 +309,7 @@ export async function POST(req: NextRequest) {
     if (!show) {
       show = {
         id: `show-gs-${Date.now()}`,
-        brandName: "Pocket — Apex Internal 2",
+        brandName: "Pocket - Apex Internal 2",
         tabName: String(tabName).trim(),
         targetEpisodes: 30,
         ownerBmId: users.find((u) => u.role === "bm")?.id || "u-bm",
@@ -442,7 +442,7 @@ export async function POST(req: NextRequest) {
         userId: edit1User.id,
         episodeId: updatedEpisode.id,
         type: "assigned",
-        title: `Tagged in Google Sheet — EP ${epNo}`,
+        title: `Tagged in Google Sheet - EP ${epNo}`,
         message: `You (${edit1User.editorId}) were assigned 1st Edit on ${show.tabName} Row #${sheetRowNumber}.`,
         read: false,
         createdAt: nowIso,
@@ -453,7 +453,7 @@ export async function POST(req: NextRequest) {
         userId: rev1User.id,
         episodeId: updatedEpisode.id,
         type: "assigned",
-        title: `Revision Tagged in Sheet — EP ${epNo}`,
+        title: `Revision Tagged in Sheet - EP ${epNo}`,
         message: `You (${rev1User.editorId}) were assigned Rev 1 on ${show.tabName} Row #${sheetRowNumber}.`,
         read: false,
         createdAt: nowIso,

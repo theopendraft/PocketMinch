@@ -508,7 +508,7 @@ export default function MyTasksPage() {
         </div>
 
         <h3 className="mt-2 text-sm font-bold text-slate-900">
-          {getShowName(item.ep.showId)} — EP {item.ep.epNo}
+          {getShowName(item.ep.showId)} - EP {item.ep.epNo}
         </h3>
 
         {/* For QC cards, show who edited it + Jr hint */}
@@ -602,7 +602,7 @@ export default function MyTasksPage() {
           </div>
         )}
 
-        {/* Unified Action Controls — Same for Editor & BM QC */}
+        {/* Unified Action Controls - Same for Editor & BM QC */}
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
           {item.column !== "IN_PROGRESS" && item.column !== "DONE" && (
             <button
@@ -699,7 +699,7 @@ export default function MyTasksPage() {
   return (
     <AppShell
       title="Daily Tasks"
-      subtitle="Unified Kanban for Editors, Brand Managers & Admins — drag and drop tiles across columns"
+      subtitle="Unified Kanban for Editors, Brand Managers & Admins - drag and drop tiles across columns"
       allowedRoles={["editor", "bm", "admin"]}
       headerRight={
         <div className="flex flex-wrap items-center gap-2">
@@ -853,7 +853,7 @@ export default function MyTasksPage() {
                   )}
                   {col.items.length > 40 && (
                     <p className="text-center text-[11px] text-slate-400">
-                      Showing first 40 of {col.items.length} — filter by Show
+                      Showing first 40 of {col.items.length} - filter by Show
                       above to narrow down.
                     </p>
                   )}
@@ -880,8 +880,8 @@ export default function MyTasksPage() {
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
             <h3 className="text-sm font-bold text-rose-600">
               {remarkModal.kind === "bm_qc"
-                ? `Mark Red & Add Remark — ${remarkModal.showName} EP ${remarkModal.epNo}`
-                : `Flag ${remarkModal.showName} — EP ${remarkModal.epNo}`}
+                ? `Mark Red & Add Remark - ${remarkModal.showName} EP ${remarkModal.epNo}`
+                : `Flag ${remarkModal.showName} - EP ${remarkModal.epNo}`}
             </h3>
             <p className="mt-1 text-xs text-slate-500">
               {remarkModal.kind === "bm_qc"
@@ -918,7 +918,7 @@ export default function MyTasksPage() {
                   }
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-[#F8F9FC] px-3 py-2 text-xs text-slate-800 focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
                 >
-                  <option value="">— Do not assign revision yet —</option>
+                  <option value="">- Do not assign revision yet -</option>
                   {assignableEditors.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.name}

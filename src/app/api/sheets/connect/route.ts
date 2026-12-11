@@ -280,8 +280,8 @@ export async function POST(req: NextRequest) {
       episodes,
       message:
         initializedEmptyTabs > 0 && episodes.length === 0
-          ? `Connected "${payload.title}" — stamped the 19-column PocketMinch template onto ${initializedEmptyTabs} empty tab(s). Ready to add episodes!`
-          : `Connected "${payload.title}" — ${shows.length} show tab(s), ${episodes.length} episode(s).`,
+          ? `Connected "${payload.title}" - stamped the 19-column PocketMinch template onto ${initializedEmptyTabs} empty tab(s). Ready to add episodes!`
+          : `Connected "${payload.title}" - ${shows.length} show tab(s), ${episodes.length} episode(s).`,
     });
   } catch (err) {
     const message =

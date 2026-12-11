@@ -74,7 +74,7 @@ export interface EpisodeTask {
   rawVideoUrl: string;
   scriptUrl: string;
 
-  // Cols F-G (Initial QC — can be assigned to an editor as QC-only or same editor!)
+  // Cols F-G (Initial QC - can be assigned to an editor as QC-only or same editor!)
   initialQcBy: string;
   qcEditorId?: string | null;
   initialQcStatus: string; // "Pending" | "IN_PROGRESS" | "Qc done"

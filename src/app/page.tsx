@@ -74,7 +74,7 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Hero Section — Apple-level restraint + Fluent Acrylic Backdrop */}
+      {/* Hero Section - Apple-level restraint + Fluent Acrylic Backdrop */}
       <section className="relative overflow-hidden bg-gradient-to-b from-[#F5F7FF] via-white to-white px-4 pb-20 pt-16 sm:px-6 sm:pt-24">
         <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#5B5FC7]/15 via-sky-300/15 to-emerald-300/15 blur-3xl" />
 
@@ -217,8 +217,8 @@ export default function LandingPage() {
                           <td className="px-4 py-3 text-[#5B5FC7] font-semibold">
                             ⚡ Auto-Assign Ready
                           </td>
-                          <td className="px-4 py-3 text-slate-300">—</td>
-                          <td className="px-4 py-3 text-slate-300">—</td>
+                          <td className="px-4 py-3 text-slate-300">-</td>
+                          <td className="px-4 py-3 text-slate-300">-</td>
                           <td className="px-4 py-3 text-slate-400">PENDING</td>
                         </tr>
                       </tbody>
@@ -308,7 +308,7 @@ export default function LandingPage() {
                           {k.card.stage}
                         </span>
                         <p className="mt-2.5 text-sm font-bold text-slate-900">
-                          {k.card.show} — {k.card.ep}
+                          {k.card.show} - {k.card.ep}
                         </p>
                         <p className="mt-1 text-[11px] text-slate-400">
                           Drag tile to update live Sheet
@@ -325,7 +325,7 @@ export default function LandingPage() {
                   <div className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-[#F8F9FC] p-6">
                     <div className="mb-4 flex items-center justify-between text-xs">
                       <span className="font-bold text-slate-800">
-                        Pankaj (ED-01) — Daily Output Heatmap
+                        Pankaj (ED-01) - Daily Output Heatmap
                       </span>
                       <span className="font-mono font-bold text-emerald-600">
                         18.5 pts this week

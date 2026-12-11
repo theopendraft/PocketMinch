@@ -11,7 +11,7 @@ export default function MyActivityPage() {
   return (
     <AppShell
       title="My Work History"
-      subtitle="Your personal work log — click any GitHub activity tile or pick a date to view completed episodes"
+      subtitle="Your personal work log - click any GitHub activity tile or pick a date to view completed episodes"
       allowedRoles={["editor"]}
     >
       <div className="mx-auto max-w-6xl">

@@ -67,7 +67,7 @@ export default function LoginPage() {
 
     if (!found) {
       setError(
-        "We couldn't find an account with that email or ID. Try sahel@apexstudio.in, akanksha@apexstudio.in, or ED-01 — or open Sign-in options below."
+        "We couldn't find an account with that email or ID. Try sahel@apexstudio.in, akanksha@apexstudio.in, or ED-01 - or open Sign-in options below."
       );
       return;
     }
@@ -113,7 +113,7 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-emerald-400/8 blur-3xl" />
 
       <div className="relative z-10 w-full max-w-[440px] animate-slide-up">
-        {/* Main Auth Card — 1px Hairline + Subtle Floating Elevation */}
+        {/* Main Auth Card - 1px Hairline + Subtle Floating Elevation */}
         <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-8 shadow-lg shadow-slate-200/50 sm:p-10">
           {/* Top Verifying Shimmer Bar */}
           {isVerifying && (
