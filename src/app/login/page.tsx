@@ -4,9 +4,9 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApexStore } from "@/context/ApexStoreContext";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { UserProfile } from "@/types/apex";
 import { getInitials, getPresenceDot } from "@/components/AppShell";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { UserProfile } from "@/types/apex";
 import {
   ArrowLeft,
   ChevronDown,
@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 export default function LoginPage() {
-  const { hydrated, currentUser, users, loginAsUser } = useApexStore();
+  const { users, currentUser, hydrated, loginAsUser } = useApexStore();
   const router = useRouter();
 
   const [step, setStep] = useState<"IDENTIFIER" | "PASSWORD">("IDENTIFIER");
@@ -29,23 +29,25 @@ export default function LoginPage() {
   const [isVerifying, setIsVerifying] = useState(false);
   const [showQuickOptions, setShowQuickOptions] = useState(false);
 
-  // Automatically redirect after Google OAuth callback hydrates currentUser
-  useEffect(() => {
-    if (!hydrated || !currentUser) return;
-    if (currentUser.role === "editor") router.replace("/my-tasks");
-    else if (currentUser.role === "bm") router.replace("/sheet");
-    else router.replace("/overview");
-  }, [hydrated, currentUser, router]);
-
   const activeUsers = users.filter((u) => u.active);
+
+  const getHomeForRole = (role: UserProfile["role"]) => {
+    if (role === "editor") return "/my-tasks";
+    if (role === "bm") return "/sheet";
+    return "/overview";
+  };
+
+  useEffect(() => {
+    if (hydrated && currentUser && !isVerifying) {
+      router.replace(getHomeForRole(currentUser.role));
+    }
+  }, [hydrated, currentUser, isVerifying, router]);
 
   const completeSignIn = (user: UserProfile) => {
     setIsVerifying(true);
     setTimeout(() => {
       loginAsUser(user.id);
-      if (user.role === "editor") router.push("/my-tasks");
-      else if (user.role === "bm") router.push("/sheet");
-      else router.push("/overview");
+      router.push(getHomeForRole(user.role));
     }, 320);
   };
 
@@ -54,7 +56,7 @@ export default function LoginPage() {
     setError("");
     const q = identifier.trim().toLowerCase();
     if (!q) {
-      setError("Enter your studio email or Editor ID.");
+      setError("Enter your work email or Editor ID.");
       return;
     }
 
@@ -62,12 +64,13 @@ export default function LoginPage() {
       (u) =>
         u.email.toLowerCase() === q ||
         u.editorId.toLowerCase() === q ||
+        u.sheetAlias.toLowerCase() === q ||
         u.name.toLowerCase() === q
     );
 
     if (!found) {
       setError(
-        "We couldn't find an account with that email or ID. Try sahel@apexstudio.in, akanksha@apexstudio.in, or ED-01 - or open Sign-in options below."
+        "We couldn't find an account with that email or ID. Try sahel@apexstudio.in, akanksha@apexstudio.in, or ED-01 - or open Quick Demo Accounts below."
       );
       return;
     }
@@ -100,90 +103,61 @@ export default function LoginPage() {
     if (!matchedUser) return;
     setError("");
     if (!password.trim()) {
-      setError("Please enter your password (any password works in demo mode).");
+      setError("Enter your password (any password works in demo mode).");
       return;
     }
     completeSignIn(matchedUser);
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#F8FAFC] px-4 py-10 text-[#111827]">
-      {/* Subtle Apple/Linear Ambient Glow */}
-      <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#5B5FC7]/8 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-emerald-400/8 blur-3xl" />
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#111827]">
+      {/* Minimal Apple Top Bar */}
+      <header className="flex h-14 items-center justify-between px-4 sm:px-8">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#52525B] transition-colors hover:text-[#111827]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to PocketMinch
+        </Link>
+        <span className="text-[12px] font-medium text-[#9CA3AF]">
+          Studio Workspace
+        </span>
+      </header>
 
-      <div className="relative z-10 w-full max-w-[440px] animate-slide-up">
-        {/* Main Auth Card - 1px Hairline + Subtle Floating Elevation */}
-        <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-8 shadow-lg shadow-slate-200/50 sm:p-10">
-          {/* Top Verifying Shimmer Bar */}
-          {isVerifying && (
-            <div className="skeleton-shimmer absolute left-0 right-0 top-0 h-1 bg-[#5B5FC7]" />
-          )}
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-[420px] animate-slide-up">
+          {/* Crisp Apple/Microsoft Auth Card */}
+          <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-8 shadow-lg shadow-slate-200/40 sm:p-9">
+            {isVerifying && (
+              <div className="skeleton-shimmer absolute left-0 right-0 top-0 h-1 bg-[#5B5FC7]" />
+            )}
 
-          {/* Brand Header */}
-          <div className="mb-6 flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111827] text-white">
-              <Clapperboard className="h-4 w-4" />
+            {/* Brand Mark */}
+            <div className="mb-6 flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111827] text-white">
+                <Clapperboard className="h-4 w-4" />
+              </div>
+              <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#111827]">
+                PocketMinch
+              </span>
             </div>
-            <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#111827]">
-              PocketMinch
-            </span>
-          </div>
 
-          {step === "IDENTIFIER" ? (
-            <form onSubmit={handleNext} className="animate-fade-in">
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-                Sign in
-              </h1>
-              <p className="mt-1 text-xs text-slate-500">
-                to continue to PocketMinch Workspace
-              </p>
+            {step === "IDENTIFIER" ? (
+              <form onSubmit={handleNext} className="animate-fade-in">
+                <h1 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.03em] text-[#111827]">
+                  Sign in
+                </h1>
+                <p className="mt-1.5 text-[13px] text-[#52525B]">
+                  Continue to your role-isolated production workspace.
+                </p>
 
-              <div className="mt-5">
-                <input
-                  type="text"
-                  value={identifier}
-                  onChange={(e) => {
-                    setIdentifier(e.target.value);
-                    if (error) setError("");
-                  }}
-                  placeholder="Email or Editor ID (e.g. akanksha@apexstudio.in or ED-01)"
-                  className="w-full border-b-2 border-slate-300 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#5B5FC7] focus:outline-none"
-                  autoFocus
-                />
-                {error && (
-                  <p className="mt-2 text-xs leading-relaxed text-rose-600">
-                    {error}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-5 text-xs text-slate-500">
-                Need access? Contact your{" "}
-                <span className="font-medium text-[#5B5FC7]">Admin</span>.
-              </div>
-
-              <div className="mt-8 flex items-center justify-end gap-2.5">
-                <Link
-                  href="/"
-                  className="rounded-md bg-slate-200/80 px-5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
-                >
-                  Back
-                </Link>
-                <button
-                  type="submit"
-                  className="rounded-md bg-[#5B5FC7] px-7 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#4B4FB5]"
-                >
-                  Next
-                </button>
-              </div>
-
-              <div className="mt-6 border-t border-slate-100 pt-5">
+                {/* Primary Google OAuth Button */}
                 <button
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={isVerifying}
-                  className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50 disabled:opacity-50"
+                  className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-[13px] font-medium text-[#111827] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50"
                 >
                   <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
                     <path
@@ -211,140 +185,204 @@ export default function LoginPage() {
                       : "Continue with Google (Configure Supabase)"}
                   </span>
                 </button>
-              </div>
-            </form>
-          ) : (
-            <form onSubmit={handlePasswordSubmit} className="animate-fade-in">
-              <button
-                type="button"
-                onClick={() => {
-                  setStep("IDENTIFIER");
-                  setPassword("");
-                  setError("");
-                }}
-                className="mb-3 inline-flex items-center gap-1.5 rounded-full py-1 pr-2 text-xs text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>{matchedUser?.email}</span>
-              </button>
 
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-                Enter password
-              </h1>
-              <p className="mt-1 text-xs text-slate-500">
-                Signing in as{" "}
-                <strong className="text-slate-800">{matchedUser?.name}</strong> (
-                {matchedUser?.role.toUpperCase()} • {matchedUser?.editorId})
-              </p>
+                <div className="my-5 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-[#E2E8F0]" />
+                  <span className="text-[11px] font-medium text-[#9CA3AF]">
+                    or continue with email / ID
+                  </span>
+                  <div className="h-px flex-1 bg-[#E2E8F0]" />
+                </div>
 
-              <div className="mt-5">
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (error) setError("");
+                <div>
+                  <label
+                    htmlFor="login-identifier"
+                    className="mb-1.5 block text-[12px] font-medium text-[#52525B]"
+                  >
+                    Work Email or Editor ID
+                  </label>
+                  <input
+                    id="login-identifier"
+                    type="text"
+                    value={identifier}
+                    onChange={(e) => {
+                      setIdentifier(e.target.value);
+                      if (error) setError("");
+                    }}
+                    placeholder="akanksha@apexstudio.in or ED-01"
+                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[14px] text-[#111827] placeholder:text-[#9CA3AF] transition-colors focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+                    autoFocus
+                  />
+                  {error && (
+                    <p className="mt-2 text-[12px] leading-relaxed text-rose-600">
+                      {error}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  className="mt-5 w-full rounded-xl bg-[#111827] py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-[#1F2937]"
+                >
+                  Continue
+                </button>
+
+                <p className="mt-5 text-center text-[12px] text-[#9CA3AF]">
+                  Need access? Contact your{" "}
+                  <span className="font-medium text-[#52525B]">Admin</span>.
+                </p>
+              </form>
+            ) : (
+              <form onSubmit={handlePasswordSubmit} className="animate-fade-in">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep("IDENTIFIER");
+                    setPassword("");
+                    setError("");
                   }}
-                  placeholder="Password"
-                  className="w-full border-b-2 border-slate-300 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-[#5B5FC7] focus:outline-none"
-                  autoFocus
-                />
-                {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
-              </div>
+                  className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-[12px] font-medium text-[#52525B] transition-colors hover:text-[#111827]"
+                >
+                  <ArrowLeft className="h-3 w-3" />
+                  <span>{matchedUser?.email}</span>
+                </button>
 
-              <label className="mt-4 flex cursor-pointer items-center gap-2 text-xs text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={keepSignedIn}
-                  onChange={(e) => setKeepSignedIn(e.target.checked)}
-                  className="rounded border-slate-300 text-[#5B5FC7] focus:ring-[#5B5FC7]"
-                />
-                Keep me signed in
-              </label>
+                <h1 className="text-[24px] font-semibold leading-[1.2] tracking-[-0.03em] text-[#111827]">
+                  Enter password
+                </h1>
+                <p className="mt-1.5 text-[13px] text-[#52525B]">
+                  Signing in as{" "}
+                  <strong className="font-semibold text-[#111827]">
+                    {matchedUser?.name}
+                  </strong>{" "}
+                  ({matchedUser?.role.toUpperCase()} · {matchedUser?.editorId})
+                </p>
 
-              <div className="mt-7 flex items-center justify-end gap-2.5">
+                <div className="mt-5">
+                  <label
+                    htmlFor="login-password"
+                    className="mb-1.5 block text-[12px] font-medium text-[#52525B]"
+                  >
+                    Password
+                  </label>
+                  <input
+                    id="login-password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError("");
+                    }}
+                    placeholder="Enter password"
+                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[14px] text-[#111827] placeholder:text-[#9CA3AF] transition-colors focus:border-[#5B5FC7] focus:bg-white focus:outline-none"
+                    autoFocus
+                  />
+                  {error && (
+                    <p className="mt-2 text-[12px] text-rose-600">{error}</p>
+                  )}
+                </div>
+
+                <label className="mt-4 flex cursor-pointer items-center gap-2 text-[12px] text-[#52525B]">
+                  <input
+                    type="checkbox"
+                    checked={keepSignedIn}
+                    onChange={(e) => setKeepSignedIn(e.target.checked)}
+                    className="rounded border-[#CBD5E1] text-[#111827] focus:ring-[#5B5FC7]"
+                  />
+                  Keep me signed in
+                </label>
+
                 <button
                   type="submit"
                   disabled={isVerifying}
-                  className="flex items-center gap-2 rounded-md bg-[#5B5FC7] px-7 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#4B4FB5] disabled:opacity-60"
+                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#111827] py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-[#1F2937] disabled:opacity-60"
                 >
                   {isVerifying && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {isVerifying ? "Signing in..." : "Sign in"}
                 </button>
-              </div>
-            </form>
-          )}
-        </div>
-
-        {/* Authentic Microsoft-Style "Sign-in options" Bar Below Card */}
-        <div className="mt-4 overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-md shadow-slate-300/30">
-          <button
-            type="button"
-            onClick={() => setShowQuickOptions((v) => !v)}
-            className="flex w-full items-center justify-between px-6 py-3.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            <span className="flex items-center gap-2.5">
-              <KeyRound className="h-4 w-4 text-[#5B5FC7]" />
-              Sign-in options (Quick Demo Accounts)
-            </span>
-            {showQuickOptions ? (
-              <ChevronUp className="h-4 w-4 text-slate-400" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-slate-400" />
+              </form>
             )}
-          </button>
+          </div>
 
-          {showQuickOptions && (
-            <div className="animate-fade-in border-t border-slate-100 bg-[#F8F9FC] p-4">
-              <p className="mb-2.5 text-[11px] font-medium text-slate-500">
-                Pick any studio role for instant 1-click demo access:
-              </p>
-              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                {activeUsers.map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => completeSignIn(u)}
-                    className="flex w-full items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-left text-xs transition hover:border-[#5B5FC7]/50 hover:bg-[#EEF2FF]/50"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="relative flex h-7 w-7 items-center justify-center rounded-full bg-[#EEF2FF] text-[10px] font-bold text-[#5B5FC7]">
-                        {getInitials(u.name)}
-                        <span
-                          className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white ${getPresenceDot(
-                            u.presenceStatus
-                          )}`}
-                        />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-slate-900">{u.name}</p>
-                        <p className="font-mono text-[10px] text-slate-400">
-                          {u.email}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        u.role === "admin"
-                          ? "bg-purple-50 text-purple-700"
-                          : u.role === "bm"
-                          ? "bg-[#EEF2FF] text-[#5B5FC7]"
-                          : "bg-emerald-50 text-emerald-700"
-                      }`}
+          {/* Quiet Collapsible Sign-In Options (Quick Demo Accounts) */}
+          <div className="mt-4 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
+            <button
+              type="button"
+              onClick={() => setShowQuickOptions((v) => !v)}
+              className="flex w-full items-center justify-between px-5 py-3.5 text-left text-[13px] font-medium text-[#111827] transition-colors hover:bg-[#F8FAFC]"
+            >
+              <span className="flex items-center gap-2.5">
+                <KeyRound className="h-4 w-4 text-[#52525B]" />
+                Quick Demo Accounts
+              </span>
+              {showQuickOptions ? (
+                <ChevronUp className="h-4 w-4 text-[#9CA3AF]" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-[#9CA3AF]" />
+              )}
+            </button>
+
+            {showQuickOptions && (
+              <div className="animate-fade-in border-t border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+                <p className="mb-2.5 px-1 text-[11px] font-medium text-[#52525B]">
+                  Pick any studio role for instant 1-click access:
+                </p>
+                <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                  {activeUsers.map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => completeSignIn(u)}
+                      className="flex w-full items-center justify-between rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-left text-[12px] transition-colors hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
                     >
-                      {u.role}
-                    </span>
-                  </button>
-                ))}
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[10px] font-semibold text-[#111827]">
+                          {getInitials(u.name)}
+                          <span
+                            className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white ${getPresenceDot(
+                              u.presenceStatus
+                            )}`}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate font-semibold text-[#111827]">
+                              {u.name}
+                            </p>
+                            {u.seniority === "Junior" && (
+                              <span className="rounded bg-amber-50 px-1 py-0.5 text-[9px] font-semibold text-amber-700 ring-1 ring-amber-200/80">
+                                Jr
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate font-mono text-[10px] text-[#9CA3AF]">
+                            {u.email}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                          u.role === "admin"
+                            ? "bg-purple-50 text-purple-700 ring-1 ring-purple-200/80"
+                            : u.role === "bm"
+                            ? "bg-[#EEF2FF] text-[#4338CA] ring-1 ring-[#C7D2FE]/80"
+                            : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
+                        }`}
+                      >
+                        {u.role}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        <p className="mt-6 text-center text-[11px] text-slate-400">
-          PocketMinch • Role-Isolated Production Workspace
-        </p>
-      </div>
+          <p className="mt-6 text-center text-[11px] text-[#9CA3AF]">
+            PocketMinch · Role-Isolated Production Workspace
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

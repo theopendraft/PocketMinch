@@ -8,19 +8,24 @@ import {
   CalendarDays,
   CheckCircle2,
   Clapperboard,
+  ClipboardList,
   FileSpreadsheet,
   Gauge,
   Kanban,
+  Link2,
+  RefreshCw,
   ShieldCheck,
+  Sparkles,
+  Users,
   Video,
 } from "lucide-react";
 
-type ShowcaseTab = "SHEET" | "BANDWIDTH" | "KANBAN" | "ACTIVITY";
+type ShowcaseTab = "SHEET" | "KANBAN" | "BANDWIDTH" | "EOD";
 
 export default function LandingPage() {
   const { currentUser } = useApexStore();
   const [activeTab, setActiveTab] = useState<ShowcaseTab>("SHEET");
-  const [demoQcApproved, setDemoQcApproved] = useState(true);
+  const [demoApproved, setDemoApproved] = useState(true);
 
   const workspaceHref = currentUser
     ? currentUser.role === "editor"
@@ -31,41 +36,41 @@ export default function LandingPage() {
     : "/login";
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      {/* Apple / Fluent Minimal Glass Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl">
+    <div className="min-h-screen bg-white text-[#111827]">
+      {/* Apple-Style Minimal Frosted Navbar */}
+      <header className="sticky top-0 z-30 border-b border-[#E2E8F0]/80 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B5FC7] text-white shadow-xs">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111827] text-white">
               <Clapperboard className="h-4 w-4" />
             </div>
-            <span className="text-sm font-bold tracking-tight text-slate-900">
+            <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#111827]">
               PocketMinch
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-7 text-xs font-medium text-slate-500 md:flex">
-            <a href="#showcase" className="transition hover:text-slate-900">
-              Preview
+          <nav className="hidden items-center gap-8 text-[13px] font-medium text-[#52525B] md:flex">
+            <a href="#preview" className="transition-colors hover:text-[#111827]">
+              Product
             </a>
-            <a href="#bento" className="transition hover:text-slate-900">
-              Highlights
+            <a href="#highlights" className="transition-colors hover:text-[#111827]">
+              Capabilities
             </a>
-            <a href="#roles" className="transition hover:text-slate-900">
+            <a href="#workspaces" className="transition-colors hover:text-[#111827]">
               Workspaces
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <Link
               href="/login"
-              className="rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
+              className="rounded-lg px-3 py-1.5 text-[13px] font-medium text-[#52525B] transition-colors hover:text-[#111827]"
             >
               Sign in
             </Link>
             <Link
               href={workspaceHref}
-              className="flex items-center gap-1.5 rounded-full bg-[#5B5FC7] px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#4B4FB5]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-[#1F2937]"
             >
               {currentUser ? "Open App" : "Get Started"}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -74,152 +79,207 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Hero Section - Apple-level restraint + Fluent Acrylic Backdrop */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#F5F7FF] via-white to-white px-4 pb-20 pt-16 sm:px-6 sm:pt-24">
-        <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#5B5FC7]/15 via-sky-300/15 to-emerald-300/15 blur-3xl" />
-
-        <div className="relative mx-auto max-w-5xl text-center animate-slide-up">
-          <h1 className="mx-auto max-w-3xl text-4xl font-extrabold tracking-tight text-slate-900 sm:text-6xl sm:leading-[1.06]">
-            Production, in{" "}
-            <span className="bg-gradient-to-r from-[#5B5FC7] via-indigo-500 to-sky-500 bg-clip-text text-transparent">
-              perfect sync.
-            </span>
-          </h1>
-
-          <p className="mx-auto mt-4 max-w-xl text-base text-slate-500 sm:text-lg">
-            Sheets speed. Teams clarity. Zero WhatsApp chaos.
-          </p>
-
-          <div className="mt-7 flex items-center justify-center gap-3">
-            <Link
-              href="/login"
-              className="flex items-center gap-2 rounded-full bg-[#5B5FC7] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#5B5FC7]/25 transition hover:-translate-y-0.5 hover:bg-[#4B4FB5]"
-            >
-              Sign in to PocketMinch
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <a
-              href="#showcase"
-              className="rounded-full border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              Try Interactive Preview
-            </a>
-          </div>
-
-          {/* Interactive 4-Tab Live UI Showcase */}
-          <div id="showcase" className="mx-auto mt-14 max-w-5xl">
-            {/* Pill Tab Switcher */}
-            <div className="mb-5 inline-flex flex-wrap items-center justify-center gap-1 rounded-2xl border border-slate-200/90 bg-white/90 p-1.5 shadow-sm backdrop-blur-md">
-              {[
-                { key: "SHEET" as const, label: "Production Sheet", icon: FileSpreadsheet },
-                { key: "BANDWIDTH" as const, label: "Bandwidth Rings", icon: Gauge },
-                { key: "KANBAN" as const, label: "Editor Kanban", icon: Kanban },
-                { key: "ACTIVITY" as const, label: "Activity Tiles", icon: CalendarDays },
-              ].map((t) => {
-                const Icon = t.icon;
-                const active = activeTab === t.key;
-                return (
-                  <button
-                    key={t.key}
-                    type="button"
-                    onClick={() => setActiveTab(t.key)}
-                    className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                      active
-                        ? "bg-[#5B5FC7] text-white shadow-xs"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{t.label}</span>
-                  </button>
-                );
-              })}
+      {/* Hero Section - Apple Typographic Restraint + Live Interactive Window */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#F8FAFC] via-white to-white px-4 pb-24 pt-16 sm:px-6 sm:pt-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="mx-auto max-w-3xl text-center animate-slide-up">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1 text-[12px] font-medium text-[#52525B]">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Live two-way Google Sheets sync · Zero Apps Script
             </div>
 
-            {/* Floating macOS / Fluent Window Frame */}
-            <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl shadow-slate-300/50">
-              <div className="flex items-center justify-between border-b border-slate-100 bg-[#F8F9FC] px-5 py-3">
+            <h1 className="text-[38px] font-semibold leading-[1.05] tracking-[-0.04em] text-[#111827] sm:text-[62px]">
+              Video production,{" "}
+              <span className="text-[#5B5FC7]">in perfect sync.</span>
+            </h1>
+
+            <p className="mx-auto mt-5 max-w-xl text-[16px] leading-[1.55] text-[#52525B] sm:text-[18px]">
+              Spreadsheet speed for Brand Managers. Unified Kanban for Editors.
+              Weighted bandwidth and EOD logs that compile themselves.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href={workspaceHref}
+                className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-3 text-[14px] font-medium text-white transition-colors hover:bg-[#1F2937]"
+              >
+                {currentUser ? "Enter Workspace" : "Sign in to PocketMinch"}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <a
+                href="#preview"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-6 py-3 text-[14px] font-medium text-[#111827] transition-colors hover:bg-[#F8FAFC]"
+              >
+                Explore Interactive Preview
+              </a>
+            </div>
+          </div>
+
+          {/* Interactive Product Showcase (Slack / Jira / Apple Style) */}
+          <div id="preview" className="mx-auto mt-16 max-w-5xl">
+            {/* Segmented Pill Control */}
+            <div className="mb-6 flex justify-center">
+              <div className="inline-flex flex-wrap items-center justify-center gap-1 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9]/80 p-1">
+                {[
+                  { key: "SHEET" as const, label: "Production Sheet", icon: FileSpreadsheet },
+                  { key: "KANBAN" as const, label: "Unified Kanban", icon: Kanban },
+                  { key: "BANDWIDTH" as const, label: "Live Bandwidth", icon: Gauge },
+                  { key: "EOD" as const, label: "Auto EOD & MIS", icon: ClipboardList },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const active = activeTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setActiveTab(tab.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-medium transition-all ${
+                        active
+                          ? "bg-white text-[#111827] shadow-xs ring-1 ring-[#E2E8F0]"
+                          : "text-[#52525B] hover:text-[#111827]"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-3.5 w-3.5 ${
+                          active ? "text-[#5B5FC7]" : "text-[#9CA3AF]"
+                        }`}
+                      />
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Elevated Floating Product Window */}
+            <div className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-xl shadow-slate-200/60">
+              {/* macOS Window Chrome */}
+              <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#FAFAFC] px-4 py-3">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
                 </div>
-                <span className="rounded-full bg-white px-3 py-0.5 font-mono text-[10px] font-medium text-slate-400 ring-1 ring-slate-200/80">
-                  pocketminch.app / {activeTab.toLowerCase()}
+                <span className="font-mono text-[11px] font-medium text-[#9CA3AF]">
+                  pocketiminch.vercel.app /{" "}
+                  {activeTab === "SHEET"
+                    ? "sheet"
+                    : activeTab === "KANBAN"
+                    ? "my-tasks"
+                    : activeTab === "BANDWIDTH"
+                    ? "overview"
+                    : "eod"}
                 </span>
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  Synced
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/80">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Live Sync
                 </span>
               </div>
 
-              {/* Tab 1: Interactive Sheet Preview */}
+              {/* Tab 1: Production Sheet Interactive Preview */}
               {activeTab === "SHEET" && (
-                <div className="animate-fade-in p-5 text-left sm:p-7">
+                <div className="animate-fade-in p-5 sm:p-6">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="rounded-lg bg-[#EEF2FF] px-2.5 py-1 text-xs font-bold text-[#5B5FC7]">
-                        Pheonix System
+                      <span className="rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200/80">
+                        Priority: High
                       </span>
-                      <span className="text-xs text-slate-400">
-                        Click the QC pill to test live status sync
+                      <span className="text-[13px] font-semibold text-[#111827]">
+                        Phoenix System (EP 181 - 220)
                       </span>
                     </div>
-                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
-                      Two-Way Google Sheets Sync
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDemoApproved((v) => !v)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-[12px] font-medium text-[#111827] transition-colors hover:bg-[#F8FAFC]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-[#5B5FC7]" />
+                      Click to toggle EP 183 QC:{" "}
+                      <span
+                        className={
+                          demoApproved ? "font-semibold text-emerald-700" : "font-semibold text-rose-600"
+                        }
+                      >
+                        {demoApproved ? "Approved (Green)" : "Remark (Red)"}
+                      </span>
+                    </button>
                   </div>
 
-                  <div className="overflow-x-auto rounded-2xl border border-slate-200">
-                    <table className="w-full min-w-[560px] text-left text-xs">
-                      <thead className="bg-[#F8F9FA] text-[11px] font-bold text-slate-500">
-                        <tr className="border-b border-slate-200">
-                          <th className="px-4 py-2.5">EP NO</th>
-                          <th className="px-4 py-2.5">1st Editor</th>
-                          <th className="px-4 py-2.5">1st Link (QC)</th>
-                          <th className="px-4 py-2.5">Revision</th>
-                          <th className="px-4 py-2.5">Upload</th>
+                  <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+                    <table className="w-full min-w-[640px] text-left text-[13px]">
+                      <thead>
+                        <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-[0.04em] text-[#52525B]">
+                          <th className="px-3.5 py-2.5">EP NO</th>
+                          <th className="px-3.5 py-2.5">Task ID</th>
+                          <th className="px-3.5 py-2.5">1st Editor</th>
+                          <th className="px-3.5 py-2.5">Edit Status</th>
+                          <th className="px-3.5 py-2.5">1st Link (QC)</th>
+                          <th className="px-3.5 py-2.5 text-right">Points</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        <tr>
-                          <td className="px-4 py-3 font-bold">EP 181</td>
-                          <td className="px-4 py-3">Pankaj · ED-01</td>
-                          <td className="px-4 py-3">
-                            <button
-                              type="button"
-                              onClick={() => setDemoQcApproved((v) => !v)}
-                              className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
-                                demoQcApproved
-                                  ? "bg-emerald-500 text-white"
-                                  : "bg-rose-500 text-white"
-                              }`}
-                            >
-                              {demoQcApproved ? "✓ Green Approved" : "✕ Red Remarks"}
-                            </button>
-                          </td>
-                          <td className="px-4 py-3 text-slate-500">Joy · ED-05</td>
-                          <td className="px-4 py-3 font-bold text-emerald-600">YES</td>
-                        </tr>
-                        <tr className="bg-rose-50/40">
-                          <td className="px-4 py-3 font-bold">EP 216</td>
-                          <td className="px-4 py-3">Ayush · ED-04</td>
-                          <td className="px-4 py-3">
-                            <span className="rounded-full bg-rose-500 px-3 py-1 text-[11px] font-bold text-white">
-                              🚩 Red Flagged
+                      <tbody className="divide-y divide-[#F1F5F9]">
+                        <tr className="hover:bg-[#F8FAFC]">
+                          <td className="px-3.5 py-3 font-semibold tabular-nums">181</td>
+                          <td className="px-3.5 py-3 font-mono text-[12px] text-[#52525B] tabular-nums">115439</td>
+                          <td className="px-3.5 py-3 font-medium">Pankaj</td>
+                          <td className="px-3.5 py-3">
+                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
+                              DONE
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-slate-400">Slot Freed</td>
-                          <td className="px-4 py-3 text-slate-400">PENDING</td>
-                        </tr>
-                        <tr>
-                          <td className="px-4 py-3 font-bold">EP 219</td>
-                          <td className="px-4 py-3 text-[#5B5FC7] font-semibold">
-                            ⚡ Auto-Assign Ready
+                          <td className="px-3.5 py-3">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/80">
+                              f.io/ep181-final
+                            </span>
                           </td>
-                          <td className="px-4 py-3 text-slate-300">-</td>
-                          <td className="px-4 py-3 text-slate-300">-</td>
-                          <td className="px-4 py-3 text-slate-400">PENDING</td>
+                          <td className="px-3.5 py-3 text-right font-mono text-[12px] font-semibold text-[#111827] tabular-nums">
+                            1.0
+                          </td>
+                        </tr>
+                        <tr className="hover:bg-[#F8FAFC]">
+                          <td className="px-3.5 py-3 font-semibold tabular-nums">182</td>
+                          <td className="px-3.5 py-3 font-mono text-[12px] text-[#52525B] tabular-nums">115440</td>
+                          <td className="px-3.5 py-3 font-medium">
+                            Farooq{" "}
+                            <span className="ml-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200/80">
+                              Jr
+                            </span>
+                          </td>
+                          <td className="px-3.5 py-3">
+                            <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200/80">
+                              IN PROGRESS
+                            </span>
+                          </td>
+                          <td className="px-3.5 py-3 text-[12px] text-[#9CA3AF]">
+                            Editing in progress...
+                          </td>
+                          <td className="px-3.5 py-3 text-right font-mono text-[12px] font-semibold text-[#111827] tabular-nums">
+                            0.5
+                          </td>
+                        </tr>
+                        <tr className="hover:bg-[#F8FAFC]">
+                          <td className="px-3.5 py-3 font-semibold tabular-nums">183</td>
+                          <td className="px-3.5 py-3 font-mono text-[12px] text-[#52525B] tabular-nums">115754</td>
+                          <td className="px-3.5 py-3 font-medium">Sushmita <span className="ml-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200/80">Jr</span></td>
+                          <td className="px-3.5 py-3">
+                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
+                              DONE
+                            </span>
+                          </td>
+                          <td className="px-3.5 py-3">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${
+                                demoApproved
+                                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
+                                  : "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80"
+                              }`}
+                            >
+                              {demoApproved ? "f.io/ep183 (Green)" : "f.io/ep183 (Red Remark)"}
+                            </span>
+                          </td>
+                          <td className="px-3.5 py-3 text-right font-mono text-[12px] font-semibold text-[#111827] tabular-nums">
+                            1.0
+                          </td>
                         </tr>
                       </tbody>
                     </table>
@@ -227,91 +287,51 @@ export default function LandingPage() {
                 </div>
               )}
 
-              {/* Tab 2: Circular Bandwidth Progress Rings */}
-              {activeTab === "BANDWIDTH" && (
-                <div className="animate-fade-in p-6 sm:p-10">
-                  <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-                    {[
-                      { name: "Joy", init: "JY", load: "0.0 / 4.0", pct: 0, color: "#CBD5E1", dot: "bg-emerald-500", tag: "Available" },
-                      { name: "Ayush", init: "AY", load: "2.5 / 5.0", pct: 50, color: "#F59E0B", dot: "bg-emerald-500", tag: "Active" },
-                      { name: "Pankaj", init: "PK", load: "4.0 / 4.0", pct: 100, color: "#10B981", dot: "bg-emerald-500", tag: "Target Met" },
-                      { name: "Sushmita", init: "SU", load: "3.5 / 3.0", pct: 100, color: "#EF4444", dot: "bg-rose-500", tag: "Over Cap" },
-                    ].map((ed) => {
-                      const r = 34;
-                      const c = 2 * Math.PI * r;
-                      const offset = ed.pct === 0 ? c : c - (ed.pct / 100) * c;
-                      return (
-                        <div
-                          key={ed.name}
-                          className="flex flex-col items-center rounded-2xl border border-slate-100 bg-[#F8F9FC] p-5"
-                        >
-                          <div className="relative flex h-20 w-20 items-center justify-center">
-                            <svg className="h-20 w-20 -rotate-90" viewBox="0 0 80 80">
-                              <circle cx="40" cy="40" r={r} stroke="#E2E8F0" strokeWidth="5" fill="none" />
-                              <circle
-                                cx="40"
-                                cy="40"
-                                r={r}
-                                stroke={ed.color}
-                                strokeWidth="5"
-                                strokeLinecap="round"
-                                fill="none"
-                                strokeDasharray={c}
-                                strokeDashoffset={offset}
-                              />
-                            </svg>
-                            <div className="absolute flex h-14 w-14 items-center justify-center rounded-full bg-white text-sm font-bold text-[#5B5FC7] shadow-xs">
-                              {ed.init}
-                            </div>
-                            <span
-                              className={`absolute bottom-1 right-1 h-3.5 w-3.5 rounded-full border-2 border-white ${ed.dot}`}
-                            />
-                          </div>
-                          <p className="mt-3 text-sm font-bold text-slate-900">{ed.name}</p>
-                          <p className="font-mono text-xs font-semibold text-slate-600">{ed.load}</p>
-                          <span className="mt-1.5 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">
-                            {ed.tag}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 3: Editor Kanban Board */}
+              {/* Tab 2: Unified Kanban Preview */}
               {activeTab === "KANBAN" && (
-                <div className="animate-fade-in grid grid-cols-1 gap-4 p-6 text-left sm:grid-cols-3">
+                <div className="animate-fade-in grid grid-cols-1 gap-4 p-5 sm:grid-cols-4 sm:p-6">
                   {[
                     {
-                      col: "To Do",
-                      pill: "bg-amber-50 text-amber-700",
-                      card: { ep: "EP 218", show: "Pheonix System", stage: "Revision · 0.5", color: "bg-rose-500" },
+                      title: "To Do",
+                      count: 2,
+                      badge: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80",
+                      card: { ep: "EP 204", show: "Godseed", tag: "Edit Only · 0.5", tagBg: "bg-[#EEF2FF] text-[#4338CA]" },
                     },
                     {
-                      col: "In Progress",
-                      pill: "bg-sky-50 text-sky-700",
-                      card: { ep: "EP 217", show: "Pheonix System", stage: "1st Edit · 1.0", color: "bg-[#5B5FC7]" },
+                      title: "In Progress",
+                      count: 1,
+                      badge: "bg-sky-50 text-sky-700 ring-1 ring-sky-200/80",
+                      card: { ep: "EP 182", show: "Phoenix System", tag: "QC + Edit · 1.0", tagBg: "bg-[#EEF2FF] text-[#4338CA]" },
                     },
                     {
-                      col: "Completed",
-                      pill: "bg-emerald-50 text-emerald-700",
-                      card: { ep: "EP 184", show: "Pheonix System", stage: "Approved Green", color: "bg-emerald-600" },
+                      title: "Paused / Flagged",
+                      count: 1,
+                      badge: "bg-rose-50 text-rose-700 ring-1 ring-rose-200/80",
+                      card: { ep: "EP 199", show: "Trash to Legend", tag: "Red Remark · 0.5", tagBg: "bg-rose-50 text-rose-700" },
                     },
-                  ].map((k) => (
-                    <div key={k.col} className="space-y-3 rounded-2xl bg-[#F8F9FC] p-3.5">
-                      <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${k.pill}`}>
-                        {k.col}
-                      </span>
-                      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white ${k.card.color}`}>
-                          {k.card.stage}
+                    {
+                      title: "Completed",
+                      count: 4,
+                      badge: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80",
+                      card: { ep: "EP 181", show: "Phoenix System", tag: "Final QC · 0.5", tagBg: "bg-teal-50 text-teal-700" },
+                    },
+                  ].map((col) => (
+                    <div key={col.title} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                      <div className="mb-3 flex items-center justify-between">
+                        <span className="text-[12px] font-semibold text-[#111827]">{col.title}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${col.badge}`}>
+                          {col.count}
                         </span>
-                        <p className="mt-2.5 text-sm font-bold text-slate-900">
-                          {k.card.show} - {k.card.ep}
+                      </div>
+                      <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${col.card.tagBg}`}>
+                          {col.card.tag}
+                        </span>
+                        <p className="mt-2 text-[13px] font-semibold text-[#111827]">
+                          {col.card.show} - {col.card.ep}
                         </p>
-                        <p className="mt-1 text-[11px] text-slate-400">
-                          Drag tile to update live Sheet
+                        <p className="mt-1 text-[11px] text-[#52525B]">
+                          Drag across columns or click Approve / Red Flag
                         </p>
                       </div>
                     </div>
@@ -319,41 +339,60 @@ export default function LandingPage() {
                 </div>
               )}
 
-              {/* Tab 4: GitHub Emerald Activity Tiles */}
-              {activeTab === "ACTIVITY" && (
-                <div className="animate-fade-in p-6 sm:p-10">
-                  <div className="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-[#F8F9FC] p-6">
-                    <div className="mb-4 flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-800">
-                        Pankaj (ED-01) - Daily Output Heatmap
-                      </span>
-                      <span className="font-mono font-bold text-emerald-600">
-                        18.5 pts this week
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-12 gap-2">
-                      {[
-                        0, 2, 3, 4, 1, 4, 3, 2, 0, 4, 4, 3,
-                        1, 3, 4, 2, 4, 3, 0, 4, 2, 3, 4, 4,
-                        2, 0, 3, 4, 3, 4, 4, 1, 3, 4, 2, 4,
-                      ].map((lvl, idx) => (
-                        <div
-                          key={idx}
-                          className={`aspect-square rounded-md ${
-                            lvl === 0
-                              ? "bg-[#EBEDF0]"
-                              : lvl === 1
-                              ? "bg-[#9BE9A8]"
-                              : lvl === 2
-                              ? "bg-[#40C463]"
-                              : lvl === 3
-                              ? "bg-[#30A14E]"
-                              : "bg-[#216E39]"
-                          }`}
-                        />
-                      ))}
-                    </div>
+              {/* Tab 3: Live Bandwidth & Shift Stack Preview */}
+              {activeTab === "BANDWIDTH" && (
+                <div className="animate-fade-in p-5 sm:p-6">
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    {[
+                      { name: "Pradeep", role: "Senior", used: 10.0, cap: 12.0, color: "text-amber-700 bg-amber-50 ring-amber-200/80", note: "2.0 pts open" },
+                      { name: "Farooq", role: "Jr", used: 5.0, cap: 7.0, color: "text-sky-700 bg-sky-50 ring-sky-200/80", note: "2.0 pending stack" },
+                      { name: "Sushmita", role: "Jr", used: 9.0, cap: 9.0, color: "text-emerald-700 bg-emerald-50 ring-emerald-200/80", note: "Daily target met" },
+                      { name: "Dibakar", role: "Senior", used: 0.0, cap: 12.0, color: "text-[#52525B] bg-slate-100 ring-slate-200", note: "Shift reset (0/12)" },
+                    ].map((m) => (
+                      <div key={m.name} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[14px] font-semibold text-[#111827]">{m.name}</span>
+                          {m.role === "Jr" && (
+                            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200/80">
+                              Jr
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-2 font-mono text-[22px] font-semibold tracking-[-0.03em] text-[#111827] tabular-nums">
+                          {m.used.toFixed(1)}
+                          <span className="text-[14px] font-normal text-[#9CA3AF]">/{m.cap.toFixed(0)}</span>
+                        </p>
+                        <span className={`mt-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${m.color}`}>
+                          {m.note}
+                        </span>
+                      </div>
+                    ))}
                   </div>
+                </div>
+              )}
+
+              {/* Tab 4: Auto EOD & MIS Preview */}
+              {activeTab === "EOD" && (
+                <div className="animate-fade-in p-5 sm:p-6">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    {[
+                      { label: "1st Edits (0.5)", val: "6", color: "text-emerald-700" },
+                      { label: "QC Done (0.5)", val: "4", color: "text-sky-700" },
+                      { label: "Revisions (0.5)", val: "2", color: "text-amber-700" },
+                      { label: "Flagged", val: "0", color: "text-rose-600" },
+                      { label: "Total Points", val: "6.0", color: "text-[#4338CA]" },
+                    ].map((k) => (
+                      <div key={k.label} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                        <p className="text-[11px] font-medium text-[#52525B]">{k.label}</p>
+                        <p className={`mt-1 text-[24px] font-semibold tracking-[-0.03em] tabular-nums ${k.color}`}>
+                          {k.val}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-4 text-[12px] text-[#52525B]">
+                    Editors and Brand Managers submit EOD in one click - completed daily output resets to 0 on shift end while unfinished videos stay safely in the pending stack.
+                  </p>
                 </div>
               )}
             </div>
@@ -361,153 +400,163 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Apple-Style Minimal Impact Numbers */}
-      <section className="border-y border-slate-100 bg-[#F8F9FC] px-4 py-12 sm:px-6">
-        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-8 text-center sm:grid-cols-4">
-          {[
-            { num: "0", label: "WhatsApp task pings" },
-            { num: "1", label: "Live source of truth" },
-            { num: "4", label: "Synced video stages" },
-            { num: "100%", label: "Role-isolated access" },
-          ].map((stat) => (
-            <div key={stat.label}>
-              <p className="text-3xl font-extrabold tracking-tight text-[#5B5FC7] sm:text-4xl">
-                {stat.num}
-              </p>
-              <p className="mt-1 text-xs font-medium text-slate-500">
-                {stat.label}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Visual Bento Grid (Show, Don't Tell) */}
-      <section id="bento" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <div className="mb-12 text-center">
-          <h2 className="text-3xl font-extrabold tracking-tight text-slate-900">
-            Designed like the tools you love.
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-          {/* Wide Visual Card 1: 4-Stage Pipeline */}
-          <div className="rounded-3xl border border-slate-200/80 bg-[#F8F9FC] p-7 md:col-span-7">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#5B5FC7]">
-              End-to-End Pipeline
+      {/* Apple Bento Capabilities Grid */}
+      <section id="highlights" className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-24 sm:px-6">
+        <div className="mx-auto max-w-6xl">
+          <div className="max-w-2xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B5FC7]">
+              Built for Real Studios
             </p>
-            <h3 className="mt-1 text-xl font-bold text-slate-900">
-              Every cut, remark, and upload in one row.
-            </h3>
-            <div className="mt-6 flex flex-wrap items-center gap-2 text-xs font-bold">
-              <span className="rounded-xl bg-white px-3.5 py-2.5 text-slate-700 shadow-xs ring-1 ring-slate-200">
-                1. Raw &amp; Script
-              </span>
-              <ArrowRight className="h-4 w-4 text-slate-300" />
-              <span className="rounded-xl bg-[#5B5FC7] px-3.5 py-2.5 text-white shadow-xs">
-                2. 1st Edit (1.0)
-              </span>
-              <ArrowRight className="h-4 w-4 text-slate-300" />
-              <span className="rounded-xl bg-amber-400 px-3.5 py-2.5 text-slate-950 shadow-xs">
-                3. QC &amp; Rev (0.5)
-              </span>
-              <ArrowRight className="h-4 w-4 text-slate-300" />
-              <span className="rounded-xl bg-emerald-500 px-3.5 py-2.5 text-white shadow-xs">
-                4. Uploaded ✓
-              </span>
-            </div>
+            <h2 className="mt-2 text-[28px] font-semibold leading-[1.15] tracking-[-0.03em] text-[#111827] sm:text-[38px]">
+              Every bottleneck in video ops, engineered away.
+            </h2>
           </div>
 
-          {/* Visual Card 2: Frame.io Timecode Chip */}
-          <div className="rounded-3xl border border-slate-200/80 bg-[#F8F9FC] p-7 md:col-span-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
-              Timestamped QC
-            </p>
-            <h3 className="mt-1 text-xl font-bold text-slate-900">
-              Pinpoint feedback, zero confusion.
-            </h3>
-            <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-              <div className="flex items-center gap-2">
-                <span className="rounded-md bg-amber-100 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-800">
-                  02:14
-                </span>
-                <span className="text-xs font-medium text-slate-700">
-                  Duck BGM by -4dB on dialogue
+          <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Bento 1 (7 cols) */}
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-7 lg:col-span-7">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80">
+                <Link2 className="h-5 w-5" />
+              </div>
+              <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.02em] text-[#111827]">
+                Connect any Google Sheet in 10 seconds
+              </h3>
+              <p className="mt-2 max-w-prose text-[14px] leading-[1.6] text-[#52525B]">
+                Zero Apps Script, zero triggers, zero secrets. Share any monthly sheet with one PocketMinch email, paste the URL, and every tab syncs live by Task ID - including Green and Red QC colors.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-2 text-[12px] font-medium text-[#52525B]">
+                <span className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5">1. Share Sheet</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                <span className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5">2. Paste URL</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#9CA3AF]" />
+                <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-emerald-700 ring-1 ring-emerald-200/80">
+                  Auto-stamps 19-col template
                 </span>
               </div>
             </div>
-          </div>
 
-          {/* Visual Card 3: Smart Auto-Assign */}
-          <div className="rounded-3xl border border-slate-200/80 bg-[#F8F9FC] p-7 md:col-span-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-600">
-              Fair Workload
-            </p>
-            <h3 className="mt-1 text-xl font-bold text-slate-900">
-              1-click Smart Auto-Assign.
-            </h3>
-            <div className="mt-5 space-y-2 text-xs">
-              <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2 shadow-xs ring-1 ring-slate-200/80">
-                <span className="font-bold text-slate-800">EP 219</span>
-                <span className="font-semibold text-[#5B5FC7]">→ Joy (2.0 → 3.0)</span>
+            {/* Bento 2 (5 cols) */}
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-7 lg:col-span-5">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4338CA] ring-1 ring-[#C7D2FE]/80">
+                <RefreshCw className="h-5 w-5" />
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2 shadow-xs ring-1 ring-slate-200/80">
-                <span className="font-bold text-slate-800">EP 220</span>
-                <span className="font-semibold text-[#5B5FC7]">→ Ayush (2.5 → 3.5)</span>
-              </div>
+              <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.02em] text-[#111827]">
+                Daily shift reset &amp; pending stack
+              </h3>
+              <p className="mt-2 text-[14px] leading-[1.6] text-[#52525B]">
+                Completed videos reset cleanly to <span className="font-mono font-semibold text-[#111827]">0</span> when a shift ends, while unfinished episodes stay in the editor&apos;s active stack for tomorrow.
+              </p>
             </div>
-          </div>
 
-          {/* Wide Visual Card 4: Role Portals */}
-          <div
-            id="roles"
-            className="rounded-3xl border border-slate-200/80 bg-[#F8F9FC] p-7 md:col-span-7"
-          >
-            <p className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-              Role-Isolated Portals
-            </p>
-            <h3 className="mt-1 text-xl font-bold text-slate-900">
-              Three focused workspaces. Zero overlap.
-            </h3>
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {[
-                { icon: ShieldCheck, title: "Admin", sub: "Roles, Caps & MIS" },
-                { icon: FileSpreadsheet, title: "Brand Manager", sub: "Sheet, QC & Auto-Assign" },
-                { icon: Video, title: "Video Editor", sub: "Kanban, Tiles & EOD" },
-              ].map((r) => {
-                const Icon = r.icon;
-                return (
-                  <Link
-                    key={r.title}
-                    href="/login"
-                    className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-[#5B5FC7]"
-                  >
-                    <Icon className="h-5 w-5 text-[#5B5FC7]" />
-                    <p className="mt-2.5 text-xs font-bold text-slate-900">{r.title}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">{r.sub}</p>
-                  </Link>
-                );
-              })}
+            {/* Bento 3 (5 cols) */}
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-7 lg:col-span-5">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-200/80">
+                <Gauge className="h-5 w-5" />
+              </div>
+              <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.02em] text-[#111827]">
+                Weighted output (0.5 / 0.5 / 1.0)
+              </h3>
+              <p className="mt-2 text-[14px] leading-[1.6] text-[#52525B]">
+                Edit only counts <span className="font-mono font-semibold text-[#111827]">0.5</span>, QC only counts <span className="font-mono font-semibold text-[#111827]">0.5</span>, and doing both totals <span className="font-mono font-semibold text-[#111827]">1.0</span>. Clear <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">Jr</span> hints keep assignments fair.
+              </p>
+            </div>
+
+            {/* Bento 4 (7 cols) */}
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-7 lg:col-span-7">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-200/80">
+                <CalendarDays className="h-5 w-5" />
+              </div>
+              <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.02em] text-[#111827]">
+                GitHub-style work history &amp; priority Smart Assign
+              </h3>
+              <p className="mt-2 max-w-prose text-[14px] leading-[1.6] text-[#52525B]">
+                Set High, Medium, or Low priority per Show and distribute unassigned episodes across Available editors in one click. Every completed cut and QC review logs automatically to Team MIS.
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Clean Closing Visual Banner */}
-      <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#5B5FC7] via-indigo-600 to-sky-600 px-6 py-14 text-center text-white shadow-xl">
-          <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-            Ready to run your studio cleanly?
+      {/* Role-Isolated Workspaces (Microsoft / Slack Pattern) */}
+      <section id="workspaces" className="border-t border-[#E2E8F0] bg-white px-4 py-24 sm:px-6">
+        <div className="mx-auto max-w-6xl">
+          <div className="max-w-2xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B5FC7]">
+              Role-Isolated By Design
+            </p>
+            <h2 className="mt-2 text-[28px] font-semibold leading-[1.15] tracking-[-0.03em] text-[#111827] sm:text-[38px]">
+              One source of truth. Tailored to every seat.
+            </h2>
+          </div>
+
+          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {[
+              {
+                icon: Video,
+                role: "Video Editors & Jr. Editors",
+                desc: "Focused Daily Tasks Kanban, 1-click Request Task, private GitHub Work History, and zero manual EOD sheets.",
+                bullets: ["Drag-and-drop 4-column board", "Manual Teams-style presence", "1-click EOD & shift reset"],
+              },
+              {
+                icon: FileSpreadsheet,
+                role: "Brand Managers",
+                desc: "Manage multi-month Google Sheets with frozen tabs, priority Smart Assign, QC Review Kanban, and Team MIS.",
+                bullets: ["10-second Google Sheet connect", "Green approve & Red remark sync", "Click any badge for live task popup"],
+              },
+              {
+                icon: ShieldCheck,
+                role: "Admins",
+                desc: "Full studio visibility across all brands, Senior/Jr capacity caps, TAT & SLA analytics, and team-wide EOD logs.",
+                bullets: ["Senior & Jr. Editor role control", "All Editor & BM EOD reports", "Multi-workbook archive & health"],
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.role}
+                  className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-6"
+                >
+                  <div>
+                    <div className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#111827]">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <h3 className="mt-4 text-[16px] font-semibold tracking-[-0.01em] text-[#111827]">
+                      {item.role}
+                    </h3>
+                    <p className="mt-2 text-[13.5px] leading-[1.55] text-[#52525B]">
+                      {item.desc}
+                    </p>
+                  </div>
+                  <ul className="mt-5 space-y-2 border-t border-[#E2E8F0] pt-4 text-[12.5px] text-[#52525B]">
+                    {item.bullets.map((b) => (
+                      <li key={b} className="flex items-center gap-2">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Clean Apple Closing CTA */}
+      <section className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-20 sm:px-6">
+        <div className="mx-auto max-w-3xl text-center">
+          <h2 className="text-[28px] font-semibold tracking-[-0.03em] text-[#111827] sm:text-[40px]">
+            Ready to leave WhatsApp task chasing behind?
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-xs text-indigo-100 sm:text-sm">
-            Sign in with your studio account to open your role-isolated workspace.
+          <p className="mt-3 text-[15px] text-[#52525B]">
+            Sign in with Google or try any studio role in seconds.
           </p>
           <div className="mt-7 flex justify-center">
             <Link
-              href="/login"
-              className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-bold text-[#5B5FC7] shadow-md transition hover:scale-105"
+              href={workspaceHref}
+              className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-7 py-3 text-[14px] font-medium text-white transition-colors hover:bg-[#1F2937]"
             >
-              Sign in now
+              {currentUser ? "Open PocketMinch" : "Sign in to PocketMinch"}
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -515,12 +564,14 @@ export default function LandingPage() {
       </section>
 
       {/* Minimal Footer */}
-      <footer className="border-t border-slate-100 px-4 py-8 text-center text-xs text-slate-400">
-        <span className="inline-flex items-center gap-1.5 font-medium text-slate-500">
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-          PocketMinch
-        </span>{" "}
-        • In-House Video Production Platform
+      <footer className="border-t border-[#E2E8F0] bg-white px-4 py-8 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 text-[12px] text-[#9CA3AF] sm:flex-row">
+          <div className="flex items-center gap-2 font-medium text-[#52525B]">
+            <Users className="h-3.5 w-3.5" />
+            <span>PocketMinch Production Workspace</span>
+          </div>
+          <span>Real-time Google Sheets Sync · Weighted Bandwidth · Unified Kanban</span>
+        </div>
       </footer>
     </div>
   );
